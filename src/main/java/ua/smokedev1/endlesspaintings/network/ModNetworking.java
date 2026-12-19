@@ -864,6 +864,10 @@ public final class ModNetworking {
 			}
 		} else if (action == AdminPaintingActionPayload.ACTION_GIVE_COPY) {
 			Optional<WorldImageStorage.ImageMeta> meta = storage.getMeta(hash);
+			if (meta.isEmpty() && !storage.exists(hash)) {
+				player.displayClientMessage(Component.translatable("error.endless_paintings.image_missing").withStyle(ChatFormatting.RED), true);
+				return;
+			}
 			int wPx = meta.map(WorldImageStorage.ImageMeta::width).orElse(64);
 			int hPx = meta.map(WorldImageStorage.ImageMeta::height).orElse(64);
 			int wBlk = Math.max(1, Math.min(4, Math.round(wPx / 32.0F)));

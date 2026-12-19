@@ -289,5 +289,8 @@
   "advancement.endless_paintings.album_publisher.title": "Колекціонер видань",
   "advancement.endless_paintings.album_publisher.desc": "Підпишіть і запечатайте свій перший Альбом художника",
   "advancement.endless_paintings.around_the_world_frames.title": "Навколо світу в багетах",
-  "advancement.endless_paintings.around_the_world_frames.desc": "Зберіть рамки з Незеру, Енду, Океану та Святкову"
+  "advancement.endless_paintings.around_the_world_frames.desc": "Зберіть рамки з Незеру, Енду, Океану та Святкову",
+  "error.endless_paintings.image_missing": "Цього зображення вже немає на сервері",
+  "gui.endless_paintings.admin.confirm_ban": "Заблокувати цю картину? Усі бачитимуть її як видалену.",
+  "gui.endless_paintings.admin.confirm_delete": "Остаточно видалити це зображення із сервера? Картини з ним показуватимуться як відсутні."
 }

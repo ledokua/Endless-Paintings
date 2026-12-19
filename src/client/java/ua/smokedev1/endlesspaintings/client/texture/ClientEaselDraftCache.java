@@ -24,13 +24,30 @@ public final class ClientEaselDraftCache {
 	}
 
 	private static final long RESYNC_REQUEST_INTERVAL_MS = 10_000L;
+	private static final int MAX_DRAFT_TEXTURES = 64;
 
-	private final Map<BlockPos, DraftEntry> drafts = new HashMap<>();
+	/** Least recently used first; the oldest texture is released once there are more than MAX_DRAFT_TEXTURES. */
+	private final Map<BlockPos, DraftEntry> drafts = new java.util.LinkedHashMap<>(16, 0.75F, true);
+	/** Entries are keyed by position only, so they belong to the dimension they were received in. */
+	private @Nullable net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension;
 	/** Finished-painting hashes of non-public easels, received only when this player may see them. */
 	private final Map<BlockPos, String> artworkHashes = new HashMap<>();
 	private final Map<BlockPos, Long> lastRequestMs = new HashMap<>();
 
+	/** Drops everything when the player is now in another dimension. Returns false if there is no level. */
+	private boolean syncDimension() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.level == null) return false;
+		var current = mc.level.dimension();
+		if (!current.equals(this.dimension)) {
+			if (this.dimension != null) clearAllOnRenderThread();
+			this.dimension = current;
+		}
+		return true;
+	}
+
 	public synchronized void onSyncOnRenderThread(EaselDraftSyncPayload payload) {
+		if (!syncDimension()) return;
 		BlockPos pos = payload.easelPos().immutable();
 		removeOnRenderThread(pos);
 		String hash = payload.artworkHash();
@@ -45,22 +62,33 @@ public final class ClientEaselDraftCache {
 			return;
 		}
 		try {
+			if (!PngHeader.fitsWithin(bytes, 128)) { // drafts are at most 128x128
+				throw new java.io.IOException("not a PNG or larger than 128x128");
+			}
 			NativeImage img = NativeImage.read(new ByteArrayInputStream(bytes));
 			DynamicTexture dyn = new DynamicTexture(img);
 			ResourceLocation loc = EndlessPaintingsMod.id("dynamic/easel_draft_" + pos.getX() + "_" + pos.getY() + "_" + pos.getZ());
 			Minecraft.getInstance().getTextureManager().register(loc, dyn);
 			PaintingSize size = PaintingSize.byIndexSafe(payload.sizeIndex());
 			drafts.put(pos, new DraftEntry(loc, dyn, size, bytes, img.getWidth(), img.getHeight()));
+			if (drafts.size() > MAX_DRAFT_TEXTURES) {
+				var it = drafts.entrySet().iterator();
+				var eldest = it.next();
+				it.remove();
+				release(Minecraft.getInstance().getTextureManager(), eldest.getValue());
+			}
 		} catch (Exception e) {
 			EndlessPaintingsMod.LOGGER.warn("Failed to decode easel draft at {}: {}", pos, e.getMessage());
 		}
 	}
 
 	public synchronized @Nullable DraftEntry get(BlockPos pos) {
+		if (!syncDimension()) return null;
 		return drafts.get(pos);
 	}
 
 	public synchronized @Nullable String getArtworkHash(BlockPos pos) {
+		if (!syncDimension()) return null;
 		return artworkHashes.get(pos);
 	}
 
@@ -86,6 +114,7 @@ public final class ClientEaselDraftCache {
 		drafts.clear();
 		artworkHashes.clear();
 		lastRequestMs.clear();
+		dimension = null;
 	}
 
 	private void removeOnRenderThread(BlockPos pos) {

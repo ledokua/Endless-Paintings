@@ -289,5 +289,8 @@
   "advancement.endless_paintings.album_publisher.title": "Album Publisher",
   "advancement.endless_paintings.album_publisher.desc": "Sign and seal your first Artist's Album",
   "advancement.endless_paintings.around_the_world_frames.title": "Around the World in Frames",
-  "advancement.endless_paintings.around_the_world_frames.desc": "Collect a Nether, End, Ocean, and Holiday picture frame"
+  "advancement.endless_paintings.around_the_world_frames.desc": "Collect a Nether, End, Ocean, and Holiday picture frame",
+  "error.endless_paintings.image_missing": "That image no longer exists on the server",
+  "gui.endless_paintings.admin.confirm_ban": "Ban this painting? Everyone will see it as removed.",
+  "gui.endless_paintings.admin.confirm_delete": "Delete this image from the server for good? Paintings using it will show as missing."
 }
