@@ -44,8 +44,6 @@ public final class EaselBlockEntity extends BlockEntity implements WorldlyContai
 	public static final int SLOT_OUTPUT = 1;
 	public static final int SLOT_PAINT = 2;
 	public static final int CONTAINER_SIZE = 3;
-	public static final int MAX_PAINT = 16384;
-	public static final int PAINT_PER_BUCKET = 2048;
 	public static final int MAX_TRUSTED_PLAYERS = 3;
 	private static final int[] NO_AUTOMATION_SLOTS = new int[0];
 

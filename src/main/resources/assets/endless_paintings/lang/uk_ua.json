@@ -335,5 +335,8 @@
   "gui.endless_paintings.tracing_table.err_too_big": "Файл перевищує ліміт %s МБ!",
   "gui.endless_paintings.tracing_table.err_format": "Непідтримуваний формат (PNG/JPG)",
   "gui.endless_paintings.fit_cover": "Режим: Заповнити",
-  "gui.endless_paintings.fit_contain": "Режим: Вписати"
+  "gui.endless_paintings.fit_contain": "Режим: Вписати",
+  "error.endless_paintings.image_missing": "Цього зображення вже немає на сервері",
+  "gui.endless_paintings.admin.confirm_ban": "Заблокувати цю картину? Усі бачитимуть її як видалену.",
+  "gui.endless_paintings.admin.confirm_delete": "Остаточно видалити це зображення із сервера? Картини з ним показуватимуться як відсутні."
 }

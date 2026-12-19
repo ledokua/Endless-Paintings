@@ -141,14 +141,14 @@ public final class EndlessPaintingsCommand {
 				line.append(Component.literal("[Unban]")
 						.withStyle(Style.EMPTY
 								.withColor(ChatFormatting.GREEN)
-								.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/endlesspaintings unban " + shortHash))
-								.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Unban this painting")))));
+								.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/endlesspaintings unban " + shortHash))
+								.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Unban this painting (puts the command in chat; press Enter to confirm)")))));
 			} else {
 				line.append(Component.literal("[Ban]")
 						.withStyle(Style.EMPTY
 								.withColor(ChatFormatting.RED)
-								.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/endlesspaintings ban " + shortHash))
-								.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Ban this painting")))));
+								.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/endlesspaintings ban " + shortHash))
+								.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Ban this painting (puts the command in chat; press Enter to confirm)")))));
 			}
 
 			source.sendSuccess(() -> line, false);
