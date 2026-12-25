@@ -81,6 +81,8 @@
   "error.endless_paintings.save_failed": "Your painting could not be saved. Try again",
   "gui.endless_paintings.colors_reduced": "Very detailed canvas: colours were slightly reduced to fit the size limit",
   "message.endless_paintings.easel_private": "This easel is private",
+  "message.endless_paintings.easel_unowned": "This easel has no owner. An admin has to set it up",
+  "message.endless_paintings.claim_denied": "You can't change ropes or lamps in someone else's claim",
   "message.endless_paintings.player_not_found": "Player not found: %s",
   "gui.endless_paintings.admin.title": "Painting Gallery (Admin)",
   "gui.endless_paintings.admin.search": "Search author or hash...",

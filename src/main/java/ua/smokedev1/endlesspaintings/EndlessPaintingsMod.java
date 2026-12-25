@@ -59,6 +59,8 @@ public final class EndlessPaintingsMod implements ModInitializer {
 			worldStorage = new WorldImageStorage(storageDir);
 		});
 
+		// Look up Open Parties and Claims once at start, so the log says whether claim checks are on
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> ua.smokedev1.endlesspaintings.compat.ClaimProtection.init());
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			worldStorage = null;
 			ua.smokedev1.endlesspaintings.block.VelvetStanchionBlockEntity.clearAllPulls();

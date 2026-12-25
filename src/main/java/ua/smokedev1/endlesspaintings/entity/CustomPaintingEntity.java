@@ -253,11 +253,14 @@ public final class CustomPaintingEntity extends HangingEntity {
 		// Auto-break any mounted Gallery Lamp directly above or Gallery Plaque directly below this painting
 		if (!this.level().isClientSide) {
 			boolean dropBlocks = !creativeBreaker && this.level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS);
+			// A player may only take the lamp or plaque down with the painting where they may build (it can sit in another chunk)
+			Player breaker = brokenEntity instanceof Player p ? p : null;
 			BlockPos lampPos = computeLampPos();
 			if (this.level().isInWorldBounds(lampPos)) {
 				var st = this.level().getBlockState(lampPos);
 				if (st.is(ua.smokedev1.endlesspaintings.registry.ModBlocks.GALLERY_LAMP)
-						&& st.getValue(ua.smokedev1.endlesspaintings.block.GalleryLampBlock.FACING) == this.direction) {
+						&& st.getValue(ua.smokedev1.endlesspaintings.block.GalleryLampBlock.FACING) == this.direction
+						&& ua.smokedev1.endlesspaintings.compat.ClaimProtection.mayEdit(breaker, this.level(), lampPos)) {
 					this.level().destroyBlock(lampPos, dropBlocks);
 				}
 			}
@@ -265,7 +268,8 @@ public final class CustomPaintingEntity extends HangingEntity {
 			if (this.level().isInWorldBounds(plaquePos)) {
 				var st = this.level().getBlockState(plaquePos);
 				if (st.is(ua.smokedev1.endlesspaintings.registry.ModBlocks.GALLERY_PLAQUE)
-						&& st.getValue(ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.FACING) == this.direction) {
+						&& st.getValue(ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.FACING) == this.direction
+						&& ua.smokedev1.endlesspaintings.compat.ClaimProtection.mayEdit(breaker, this.level(), plaquePos)) {
 					this.level().destroyBlock(plaquePos, dropBlocks);
 				}
 			}

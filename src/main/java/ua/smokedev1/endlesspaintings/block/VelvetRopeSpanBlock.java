@@ -158,6 +158,10 @@ public final class VelvetRopeSpanBlock extends Block implements net.minecraft.wo
 			return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 		}
 		if (!level.isClientSide) {
+			if (!ua.smokedev1.endlesspaintings.compat.ClaimProtection.mayEditRope(player, level, pair[0], pair[1])) {
+				ua.smokedev1.endlesspaintings.compat.ClaimProtection.notifyDenied(player);
+				return ItemInteractionResult.FAIL;
+			}
 			if (dye) {
 				int color = ((DyeItem) stack.getItem()).getDyeColor().getId();
 				if (VelvetStanchionBlockEntity.dyePair(level, pair[0], pair[1], color)) {
@@ -201,7 +205,11 @@ public final class VelvetRopeSpanBlock extends Block implements net.minecraft.wo
 			if (held.is(Items.SHEARS)) {
 				Vec3 aimPoint = estimateLookPointInCell(player, pos);
 				BlockPos[] pair = findNearestConnectedPair(level, pos, aimPoint);
-				if (pair != null) {
+				if (pair != null && !ua.smokedev1.endlesspaintings.compat.ClaimProtection.mayEditRope(player, level, pair[0], pair[1])) {
+					// Keep the rope: the cell is put back after the break, like a bare-hand punch
+					PRESERVE_ON_REMOVE_POS.set(new TickFlag(pos.immutable(), level.getGameTime()));
+					ua.smokedev1.endlesspaintings.compat.ClaimProtection.notifyDenied(player);
+				} else if (pair != null) {
 					int rgb = VelvetStanchionBlockEntity.getPairRgb(level, pair[0], pair[1]);
 					RopeCollisionHelper.RopeProjection proj = RopeCollisionHelper.projectPointOntoRope(pair[0], pair[1], aimPoint);
 					ModNetworking.broadcastRopeCut(level, pair[0], pair[1], proj.point(), rgb);
