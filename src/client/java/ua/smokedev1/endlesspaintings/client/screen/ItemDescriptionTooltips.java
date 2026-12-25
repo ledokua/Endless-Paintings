@@ -118,6 +118,12 @@ public final class ItemDescriptionTooltips {
 					new Section(ICON_ORIGINAL, "tooltip.endless_paintings.copy_table.h2", "tooltip.endless_paintings.copy_table.b2")
 			);
 		}
+		if (item == ModItems.TRACING_TABLE) {
+			return List.of(
+					new Section(ICON_CANVAS, "tooltip.endless_paintings.tracing_table.h1", "tooltip.endless_paintings.tracing_table.b1"),
+					new Section(ICON_PALETTE, "tooltip.endless_paintings.tracing_table.h2", "tooltip.endless_paintings.tracing_table.b2")
+			);
+		}
 		if (item == ModItems.VELVET_STANCHION) {
 			return List.of(
 					new Section(ICON_FRAME, "tooltip.endless_paintings.velvet_stanchion.h1", "tooltip.endless_paintings.velvet_stanchion.b1"),
@@ -147,6 +153,12 @@ public final class ItemDescriptionTooltips {
 			return List.of(
 					new Section(ICON_LAMP, "tooltip.endless_paintings.gallery_lamp.h1", "tooltip.endless_paintings.gallery_lamp.b1"),
 					new Section(ICON_LAMP, "tooltip.endless_paintings.gallery_lamp.h2", "tooltip.endless_paintings.gallery_lamp.b2")
+			);
+		}
+		if (item == ModItems.GALLERY_PLAQUE) {
+			return List.of(
+					new Section(ICON_FRAME, "tooltip.endless_paintings.gallery_plaque.h1", "tooltip.endless_paintings.gallery_plaque.b1"),
+					new Section(ICON_QUILL, "tooltip.endless_paintings.gallery_plaque.h2", "tooltip.endless_paintings.gallery_plaque.b2")
 			);
 		}
 		if (item == ModItems.BLANK_CANVAS) {

@@ -9,6 +9,7 @@ import net.minecraft.world.inventory.MenuType;
 import ua.smokedev1.endlesspaintings.EndlessPaintingsMod;
 import ua.smokedev1.endlesspaintings.menu.CopyTableMenu;
 import ua.smokedev1.endlesspaintings.menu.EaselMenu;
+import ua.smokedev1.endlesspaintings.menu.TracingTableMenu;
 
 public final class ModMenus {
 	public static final MenuType<EaselMenu> EASEL = Registry.register(
@@ -21,6 +22,12 @@ public final class ModMenus {
 			BuiltInRegistries.MENU,
 			EndlessPaintingsMod.id("copy_table"),
 			new MenuType<>(CopyTableMenu::new, FeatureFlags.VANILLA_SET)
+	);
+
+	public static final MenuType<TracingTableMenu> TRACING_TABLE = Registry.register(
+			BuiltInRegistries.MENU,
+			EndlessPaintingsMod.id("tracing_table"),
+			new MenuType<>(TracingTableMenu::new, FeatureFlags.VANILLA_SET)
 	);
 
 	private ModMenus() {

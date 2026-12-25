@@ -12,6 +12,7 @@ import ua.smokedev1.endlesspaintings.block.CopyTableBlock;
 import ua.smokedev1.endlesspaintings.block.DeskFrameBlock;
 import ua.smokedev1.endlesspaintings.block.EaselBlock;
 import ua.smokedev1.endlesspaintings.block.GalleryLampBlock;
+import ua.smokedev1.endlesspaintings.block.TracingTableBlock;
 
 public final class ModBlocks {
 	public static final Block EASEL = Registry.register(
@@ -29,6 +30,16 @@ public final class ModBlocks {
 			BuiltInRegistries.BLOCK,
 			EndlessPaintingsMod.id("copy_table"),
 			new CopyTableBlock(BlockBehaviour.Properties.of()
+					.mapColor(MapColor.WOOD)
+					.strength(2.5F)
+					.sound(SoundType.WOOD)
+					.noOcclusion())
+	);
+
+	public static final Block TRACING_TABLE = Registry.register(
+			BuiltInRegistries.BLOCK,
+			EndlessPaintingsMod.id("tracing_table"),
+			new TracingTableBlock(BlockBehaviour.Properties.of()
 					.mapColor(MapColor.WOOD)
 					.strength(2.5F)
 					.sound(SoundType.WOOD)
@@ -54,6 +65,16 @@ public final class ModBlocks {
 					.sound(SoundType.LANTERN)
 					.noOcclusion()
 					.lightLevel(state -> state.getValue(GalleryLampBlock.LIT) ? 13 : 0))
+	);
+
+	public static final Block GALLERY_PLAQUE = Registry.register(
+			BuiltInRegistries.BLOCK,
+			EndlessPaintingsMod.id("gallery_plaque"),
+			new ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock(BlockBehaviour.Properties.of()
+					.mapColor(MapColor.WOOD)
+					.strength(1.0F)
+					.sound(SoundType.WOOD)
+					.noOcclusion())
 	);
 
 	public static final Block VELVET_STANCHION = Registry.register(

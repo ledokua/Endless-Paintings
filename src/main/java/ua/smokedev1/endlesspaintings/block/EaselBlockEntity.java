@@ -364,9 +364,13 @@ public final class EaselBlockEntity extends BlockEntity implements WorldlyContai
 				0L, false,
 				pixelWidth, pixelHeight, safePainted
 		);
+		var preservedTemplate = input.get(ModDataComponents.TRACING_TEMPLATE);
 		ItemStack unfinished = new ItemStack(ModItems.UNFINISHED_PAINTING, 1);
 		unfinished.set(ModDataComponents.PAINTING_DATA, wipData);
 		unfinished.set(ModDataComponents.DRAFT_ID, base.activeDraftId);
+		if (preservedTemplate != null) {
+			unfinished.set(ModDataComponents.TRACING_TEMPLATE, preservedTemplate);
+		}
 		base.items.set(SLOT_INPUT, unfinished);
 		base.markDirtyAndSync();
 	}

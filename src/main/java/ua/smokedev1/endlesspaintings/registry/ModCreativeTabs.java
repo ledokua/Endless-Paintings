@@ -17,19 +17,21 @@ public final class ModCreativeTabs {
 					.title(Component.translatable("itemGroup.endless_paintings.main"))
 					.icon(() -> new ItemStack(ModItems.EASEL))
 					.displayItems((params, output) -> {
-						// Section 1: Studio (9-slot header banner row + 10 studio items padded to 18)
+						// Section 1: Studio (9-slot header banner row + 11 studio items padded to 18)
 						acceptRow(output, ModItems.HEADER_STUDIO, 9);
 						output.accept(ModItems.EASEL);
 						output.accept(ModItems.COPY_TABLE);
+						output.accept(ModItems.TRACING_TABLE);
 						output.accept(ModItems.DESK_FRAME);
 						output.accept(ModItems.GALLERY_LAMP);
+						output.accept(ModItems.GALLERY_PLAQUE);
 						output.accept(ModItems.VELVET_STANCHION);
 						output.accept(ModItems.BLANK_CANVAS);
 						output.accept(ModItems.PAINT_BUCKET);
 						output.accept(ModItems.EASEL_PAINT);
 						output.accept(ModItems.ARTIST_PALETTE);
 						output.accept(ModItems.ARTIST_ALBUM);
-						acceptRow(output, ModItems.TAB_SPACER, 8);
+						acceptRow(output, ModItems.TAB_SPACER, 6);
 
 						// Section 2: Picture Frames (9-slot header banner row + 24 material frames)
 						acceptRow(output, ModItems.HEADER_FRAMES, 9);

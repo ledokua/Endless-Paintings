@@ -20,6 +20,7 @@ import ua.smokedev1.endlesspaintings.client.screen.AdminGalleryScreen;
 import ua.smokedev1.endlesspaintings.client.screen.ClientPaintingTooltip;
 import ua.smokedev1.endlesspaintings.client.screen.CopyTableScreen;
 import ua.smokedev1.endlesspaintings.client.screen.EaselScreen;
+import ua.smokedev1.endlesspaintings.client.screen.TracingTableScreen;
 import ua.smokedev1.endlesspaintings.item.PaintingTooltipData;
 import ua.smokedev1.endlesspaintings.client.texture.ClientEaselDraftCache;
 import ua.smokedev1.endlesspaintings.client.texture.ClientImageManager;
@@ -38,6 +39,7 @@ public final class EndlessPaintingsClient implements ClientModInitializer {
 	private static volatile ClientConfig clientConfig = ClientConfig.defaults();
 	private static volatile Path clientConfigPath = null;
 	private static volatile boolean serverRefundPaintOnUndo = true;
+	private static volatile int serverMaxTracingFileMb = ua.smokedev1.endlesspaintings.config.ServerConfig.DEFAULT_MAX_TRACING_FILE_MB;
 	private static final ClientImageManager IMAGE_MANAGER = new ClientImageManager();
 	private static final ClientEaselDraftCache DRAFT_CACHE = new ClientEaselDraftCache();
 
@@ -80,10 +82,20 @@ public final class EndlessPaintingsClient implements ClientModInitializer {
 
 		MenuScreens.register(ModMenus.EASEL, EaselScreen::new);
 		MenuScreens.register(ModMenus.COPY_TABLE, CopyTableScreen::new);
+		MenuScreens.register(ModMenus.TRACING_TABLE, TracingTableScreen::new);
 		ua.smokedev1.endlesspaintings.item.AlbumItem.clientOpener = (hand, stack) ->
 				Minecraft.getInstance().setScreen(new ua.smokedev1.endlesspaintings.client.screen.AlbumScreen(hand));
+		ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.clientOpener = pos ->
+				Minecraft.getInstance().setScreen(new ua.smokedev1.endlesspaintings.client.screen.GalleryPlaqueScreen(pos));
+		ua.smokedev1.endlesspaintings.client.screen.GalleryPlaqueHud.register();
 		ua.smokedev1.endlesspaintings.item.ArtistPaletteItem.clientImporter = paletteData -> {
-			int idx = ua.smokedev1.endlesspaintings.client.config.ClientPaletteStorage.importPalette(paletteData);
+			ua.smokedev1.endlesspaintings.data.PaletteData localizedData =
+					ua.smokedev1.endlesspaintings.item.ArtistPaletteItem.TRACING_PALETTE_KEY.equals(paletteData.name())
+							? new ua.smokedev1.endlesspaintings.data.PaletteData(
+									net.minecraft.client.resources.language.I18n.get("item.endless_paintings.artist_palette.tracing"),
+									paletteData.colors())
+							: paletteData;
+			int idx = ua.smokedev1.endlesspaintings.client.config.ClientPaletteStorage.importPalette(localizedData);
 			EaselScreen.selectRememberedPalette(idx);
 			var player = Minecraft.getInstance().player;
 			if (player != null) {
@@ -180,7 +192,10 @@ public final class EndlessPaintingsClient implements ClientModInitializer {
 				context.client().execute(() -> IMAGE_MANAGER.onImageStatusUpdate(payload)));
 
 		ClientPlayNetworking.registerGlobalReceiver(ua.smokedev1.endlesspaintings.network.payload.SyncServerConfigPayload.TYPE, (payload, context) ->
-				context.client().execute(() -> serverRefundPaintOnUndo = payload.refundPaintOnUndo()));
+				context.client().execute(() -> {
+					serverRefundPaintOnUndo = payload.refundPaintOnUndo();
+					serverMaxTracingFileMb = Math.max(1, Math.min(25, payload.maxTracingFileMb()));
+				}));
 
 		ClientPlayNetworking.registerGlobalReceiver(ua.smokedev1.endlesspaintings.network.payload.RopeCutPayload.TYPE, (payload, context) ->
 				context.client().execute(() -> {
@@ -197,6 +212,7 @@ public final class EndlessPaintingsClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
 				client.execute(() -> {
 					serverRefundPaintOnUndo = true;
+					serverMaxTracingFileMb = ua.smokedev1.endlesspaintings.config.ServerConfig.DEFAULT_MAX_TRACING_FILE_MB;
 					IMAGE_MANAGER.onDisconnectOnRenderThread();
 					DRAFT_CACHE.clearAllOnRenderThread();
 					EaselScreen.clearSessionCache();
@@ -244,5 +260,9 @@ public final class EndlessPaintingsClient implements ClientModInitializer {
 
 	public static boolean isRefundPaintOnUndoEnabled() {
 		return serverRefundPaintOnUndo;
+	}
+
+	public static int getMaxTracingFileMb() {
+		return serverMaxTracingFileMb;
 	}
 }

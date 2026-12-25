@@ -46,6 +46,12 @@ public final class ModItems {
 			new BlockItem(ModBlocks.COPY_TABLE, new Item.Properties())
 	);
 
+	public static final Item TRACING_TABLE = Registry.register(
+			BuiltInRegistries.ITEM,
+			EndlessPaintingsMod.id("tracing_table"),
+			new BlockItem(ModBlocks.TRACING_TABLE, new Item.Properties())
+	);
+
 	public static final Item PAINT_BUCKET = Registry.register(
 			BuiltInRegistries.ITEM,
 			EndlessPaintingsMod.id("paint_bucket"),
@@ -70,6 +76,12 @@ public final class ModItems {
 			BuiltInRegistries.ITEM,
 			EndlessPaintingsMod.id("gallery_lamp"),
 			new GalleryLampItem(ModBlocks.GALLERY_LAMP, new Item.Properties())
+	);
+
+	public static final Item GALLERY_PLAQUE = Registry.register(
+			BuiltInRegistries.ITEM,
+			EndlessPaintingsMod.id("gallery_plaque"),
+			new BlockItem(ModBlocks.GALLERY_PLAQUE, new Item.Properties())
 	);
 
 	public static final Item VELVET_STANCHION = Registry.register(

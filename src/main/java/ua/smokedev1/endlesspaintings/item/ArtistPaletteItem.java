@@ -107,8 +107,13 @@ public final class ArtistPaletteItem extends Item {
 		return extracted;
 	}
 
+	public static final String TRACING_PALETTE_KEY = "$tracing";
+
 	public static Component displayPaletteName(PaletteData data) {
 		if (data != null && !data.name().isEmpty()) {
+			if (TRACING_PALETTE_KEY.equals(data.name())) {
+				return Component.translatable("item.endless_paintings.artist_palette.tracing");
+			}
 			return Component.literal(data.name());
 		}
 		return Component.translatable("tooltip.endless_paintings.untitled");
@@ -198,7 +203,7 @@ public final class ArtistPaletteItem extends Item {
 	public Component getName(ItemStack stack) {
 		PaletteData d = getData(stack);
 		if (!d.name().isEmpty()) {
-			return Component.literal(d.name()).withStyle(ChatFormatting.GOLD);
+			return displayPaletteName(d).copy().withStyle(ChatFormatting.GOLD);
 		}
 		return super.getName(stack);
 	}

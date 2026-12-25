@@ -1,0 +1,106 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "top": "endless_paintings:block/tracing_table_top",
+    "front": "endless_paintings:block/copy_table_front",
+    "side": "endless_paintings:block/copy_table_side",
+    "bottom": "endless_paintings:block/easel_dark",
+    "props": "endless_paintings:block/copy_table_props",
+    "particle": "endless_paintings:block/tracing_table_top"
+  },
+  "elements": [
+    {
+      "name": "tabletop",
+      "from": [0, 12, 0], "to": [16, 15, 16],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 3], "texture": "#front", "cullface": "north"},
+        "south": {"uv": [0, 0, 16, 3], "texture": "#side", "cullface": "south"},
+        "east":  {"uv": [0, 0, 16, 3], "texture": "#side", "cullface": "east"},
+        "west":  {"uv": [0, 0, 16, 3], "texture": "#side", "cullface": "west"},
+        "up":    {"uv": [0, 0, 16, 16], "texture": "#top"},
+        "down":  {"uv": [0, 0, 16, 16], "texture": "#bottom"}
+      }
+    },
+    {
+      "name": "under_cabinet",
+      "from": [1, 3, 1], "to": [15, 12, 15],
+      "faces": {
+        "north": {"uv": [1, 3, 15, 12], "texture": "#front"},
+        "south": {"uv": [1, 3, 15, 12], "texture": "#side"},
+        "east":  {"uv": [1, 3, 15, 12], "texture": "#side"},
+        "west":  {"uv": [1, 3, 15, 12], "texture": "#side"},
+        "down":  {"uv": [1, 1, 15, 15], "texture": "#bottom"}
+      }
+    },
+    {
+      "name": "leg_nw",
+      "from": [0.5, 0, 0.5], "to": [3.5, 12, 3.5],
+      "faces": {
+        "north": {"uv": [0, 3, 3, 15], "texture": "#side"},
+        "south": {"uv": [0, 3, 3, 15], "texture": "#side"},
+        "east":  {"uv": [0, 3, 3, 15], "texture": "#side"},
+        "west":  {"uv": [0, 3, 3, 15], "texture": "#side"},
+        "up":    {"uv": [0, 0, 3, 3], "texture": "#side"},
+        "down":  {"uv": [0, 0, 3, 3], "texture": "#side"}
+      }
+    },
+    {
+      "name": "leg_ne",
+      "from": [12.5, 0, 0.5], "to": [15.5, 12, 3.5],
+      "faces": {
+        "north": {"uv": [13, 3, 16, 15], "texture": "#side"},
+        "south": {"uv": [13, 3, 16, 15], "texture": "#side"},
+        "east":  {"uv": [13, 3, 16, 15], "texture": "#side"},
+        "west":  {"uv": [13, 3, 16, 15], "texture": "#side"},
+        "up":    {"uv": [0, 0, 3, 3], "texture": "#side"},
+        "down":  {"uv": [0, 0, 3, 3], "texture": "#side"}
+      }
+    },
+    {
+      "name": "leg_sw",
+      "from": [0.5, 0, 12.5], "to": [3.5, 12, 15.5],
+      "faces": {
+        "north": {"uv": [0, 3, 3, 15], "texture": "#side"},
+        "south": {"uv": [0, 3, 3, 15], "texture": "#side"},
+        "east":  {"uv": [0, 3, 3, 15], "texture": "#side"},
+        "west":  {"uv": [0, 3, 3, 15], "texture": "#side"},
+        "up":    {"uv": [0, 0, 3, 3], "texture": "#side"},
+        "down":  {"uv": [0, 0, 3, 3], "texture": "#side"}
+      }
+    },
+    {
+      "name": "leg_se",
+      "from": [12.5, 0, 12.5], "to": [15.5, 12, 15.5],
+      "faces": {
+        "north": {"uv": [13, 3, 16, 15], "texture": "#side"},
+        "south": {"uv": [13, 3, 16, 15], "texture": "#side"},
+        "east":  {"uv": [13, 3, 16, 15], "texture": "#side"},
+        "west":  {"uv": [13, 3, 16, 15], "texture": "#side"},
+        "up":    {"uv": [0, 0, 3, 3], "texture": "#side"},
+        "down":  {"uv": [0, 0, 3, 3], "texture": "#side"}
+      }
+    },
+    {
+      "name": "tracing_sheet",
+      "from": [3.0, 15.0, 3.5], "to": [10.5, 15.35, 12.0],
+      "faces": {
+        "north": {"uv": [9, 4, 15, 5], "texture": "#props"},
+        "south": {"uv": [9, 7, 15, 8], "texture": "#props"},
+        "east":  {"uv": [14, 4, 15, 8], "texture": "#props"},
+        "west":  {"uv": [9, 4, 10, 8], "texture": "#props"},
+        "up":    {"uv": [9, 4, 15, 8], "texture": "#props"}
+      }
+    },
+    {
+      "name": "drafting_stylus",
+      "from": [11.5, 15.0, 4.5], "to": [12.3, 15.6, 11.5],
+      "faces": {
+        "north": {"uv": [0, 0, 2, 2], "texture": "#bottom"},
+        "south": {"uv": [0, 0, 2, 2], "texture": "#bottom"},
+        "east":  {"uv": [0, 0, 7, 2], "texture": "#bottom"},
+        "west":  {"uv": [0, 0, 7, 2], "texture": "#bottom"},
+        "up":    {"uv": [0, 0, 2, 7], "texture": "#bottom"}
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NGN",
+    "PPP"
+  ],
+  "key": {
+    "N": { "item": "minecraft:gold_nugget" },
+    "G": { "item": "minecraft:gold_ingot" },
+    "P": { "tag": "minecraft:planks" }
+  },
+  "result": {
+    "id": "endless_paintings:gallery_plaque",
+    "count": 2
+  }
+}

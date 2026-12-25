@@ -30,16 +30,26 @@ public record ServerConfig(
 		List<String> allowedFrameStyles,
 		boolean refundPaintOnUndo,
 		long perPlayerQuotaBytes,
-		int draftRetentionDays
+		int draftRetentionDays,
+		int maxTracingFileMb
 ) {
 	/** Default per-player image budget: 64 MiB. 0 disables the per-player check. */
 	public static final long DEFAULT_PER_PLAYER_QUOTA_BYTES = 67_108_864L;
+	/** Default client-side local image file size limit (in MiB) for the Tracing Table. */
+	public static final int DEFAULT_MAX_TRACING_FILE_MB = 5;
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(EndlessPaintingsMod.MOD_ID + "/config");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
 	public ServerConfig {
 		allowedFrameStyles = sanitizeAllowedFrameStyles(allowedFrameStyles);
+	}
+
+	public ServerConfig(long diskQuotaBytes, CreatePermission createPermission, int adminPermissionLevel,
+						List<String> allowedFrameStyles, boolean refundPaintOnUndo,
+						long perPlayerQuotaBytes, int draftRetentionDays) {
+		this(diskQuotaBytes, createPermission, adminPermissionLevel, allowedFrameStyles, refundPaintOnUndo,
+				perPlayerQuotaBytes, draftRetentionDays, DEFAULT_MAX_TRACING_FILE_MB);
 	}
 
 	public ServerConfig(long diskQuotaBytes, CreatePermission createPermission, int adminPermissionLevel,
@@ -70,7 +80,8 @@ public record ServerConfig(
 				FrameStyle.allIds(),
 				true,
 				DEFAULT_PER_PLAYER_QUOTA_BYTES,
-				0
+				0,
+				DEFAULT_MAX_TRACING_FILE_MB
 		);
 	}
 
@@ -157,8 +168,9 @@ public record ServerConfig(
 		boolean refundPaintOnUndo = raw.refundPaintOnUndo != null ? raw.refundPaintOnUndo : def.refundPaintOnUndo;
 		long perPlayerQuotaBytes = clampLong("perPlayerQuotaBytes", raw.perPlayerQuotaBytes, def.perPlayerQuotaBytes, 0L, 10_737_418_240L);
 		int draftRetentionDays = clampInt("draftRetentionDays", raw.draftRetentionDays, def.draftRetentionDays, 0, 36_500);
+		int maxTracingFileMb = clampInt("maxTracingFileMb", raw.maxTracingFileMb, def.maxTracingFileMb, 1, 25);
 		return new ServerConfig(diskQuotaBytes, createPermission, adminPermissionLevel, allowedFrames, refundPaintOnUndo,
-				perPlayerQuotaBytes, draftRetentionDays);
+				perPlayerQuotaBytes, draftRetentionDays, maxTracingFileMb);
 	}
 
 	private static List<String> sanitizeAllowedFrameStyles(List<String> raw) {
@@ -221,6 +233,8 @@ public record ServerConfig(
 		Long perPlayerQuotaBytes;
 		/** Delete unfinished-painting drafts not opened for this many days (checked at server start); 0 = never. */
 		Integer draftRetentionDays;
+		/** Client-side file size limit (in MiB) for local images loaded into the Tracing Table (1..25). */
+		Integer maxTracingFileMb;
 
 		static RawConfig from(ServerConfig cfg) {
 			RawConfig raw = new RawConfig();
@@ -231,6 +245,7 @@ public record ServerConfig(
 			raw.refundPaintOnUndo = cfg.refundPaintOnUndo;
 			raw.perPlayerQuotaBytes = cfg.perPlayerQuotaBytes;
 			raw.draftRetentionDays = cfg.draftRetentionDays;
+			raw.maxTracingFileMb = cfg.maxTracingFileMb;
 			return raw;
 		}
 	}

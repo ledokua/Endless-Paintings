@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "plaque": "endless_paintings:block/gallery_plaque",
+    "wood": "endless_paintings:block/easel_dark",
+    "particle": "endless_paintings:block/gallery_plaque"
+  },
+  "elements": [
+    {
+      "name": "walnut_backing_half",
+      "from": [-5.5, 10.0, 14.8], "to": [5.5, 15.5, 16.0],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#plaque"},
+        "south": {"uv": [0, 0, 11, 6], "texture": "#wood", "cullface": "south"},
+        "east":  {"uv": [0, 0, 2, 6], "texture": "#wood"},
+        "west":  {"uv": [0, 0, 2, 6], "texture": "#wood"},
+        "up":    {"uv": [0, 0, 11, 2], "texture": "#wood"},
+        "down":  {"uv": [0, 0, 11, 2], "texture": "#wood"}
+      }
+    },
+    {
+      "name": "brass_plate_half",
+      "from": [-4.5, 10.8, 14.35], "to": [4.5, 14.7, 14.8],
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#plaque"},
+        "east":  {"uv": [13, 2, 14, 14], "texture": "#plaque"},
+        "west":  {"uv": [2, 2, 3, 14], "texture": "#plaque"},
+        "up":    {"uv": [2, 2, 14, 3], "texture": "#plaque"},
+        "down":  {"uv": [2, 13, 14, 14], "texture": "#plaque"}
+      }
+    }
+  ]
+}

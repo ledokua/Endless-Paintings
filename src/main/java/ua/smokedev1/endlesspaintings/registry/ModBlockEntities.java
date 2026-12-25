@@ -26,6 +26,12 @@ public final class ModBlockEntities {
 			BlockEntityType.Builder.of(ua.smokedev1.endlesspaintings.block.VelvetStanchionBlockEntity::new, ModBlocks.VELVET_STANCHION).build(null)
 	);
 
+	public static final BlockEntityType<ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlockEntity> GALLERY_PLAQUE = Registry.register(
+			BuiltInRegistries.BLOCK_ENTITY_TYPE,
+			EndlessPaintingsMod.id("gallery_plaque"),
+			BlockEntityType.Builder.of(ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlockEntity::new, ModBlocks.GALLERY_PLAQUE).build(null)
+	);
+
 	private ModBlockEntities() {
 	}
 

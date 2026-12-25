@@ -76,9 +76,10 @@ final class FixListFeaturesTest {
 		assertFalse(loaded.refundPaintOnUndo());
 
 		var buf = Unpooled.buffer();
-		SyncServerConfigPayload.STREAM_CODEC.encode(buf, new SyncServerConfigPayload(false));
+		SyncServerConfigPayload.STREAM_CODEC.encode(buf, new SyncServerConfigPayload(false, 8));
 		SyncServerConfigPayload decoded = SyncServerConfigPayload.STREAM_CODEC.decode(buf);
 		assertFalse(decoded.refundPaintOnUndo());
+		assertEquals(8, decoded.maxTracingFileMb());
 	}
 
 	@Test

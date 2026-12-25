@@ -232,17 +232,41 @@ public final class CustomPaintingEntity extends HangingEntity {
 		return new BlockPos(bx, by, bz);
 	}
 
+	private BlockPos computePlaquePos() {
+		AABB bb = this.getBoundingBox();
+		double cx = (bb.minX + bb.maxX) * 0.5;
+		double cy = bb.minY - 0.05;
+		double cz = (bb.minZ + bb.maxZ) * 0.5;
+		int bx = (int) Math.floor(cx);
+		int by = (int) Math.floor(cy);
+		int bz = (int) Math.floor(cz);
+		if (getWidthBlocks() % 2 == 0) {
+			if (this.direction == Direction.SOUTH) bx -= 1;
+			else if (this.direction == Direction.WEST) bz -= 1;
+		}
+		return new BlockPos(bx, by, bz);
+	}
+
 	@Override
 	public void dropItem(@Nullable Entity brokenEntity) {
 		boolean creativeBreaker = brokenEntity instanceof Player player && player.hasInfiniteMaterials();
-		// Auto-break any mounted Gallery Lamp directly above this painting
+		// Auto-break any mounted Gallery Lamp directly above or Gallery Plaque directly below this painting
 		if (!this.level().isClientSide) {
+			boolean dropBlocks = !creativeBreaker && this.level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS);
 			BlockPos lampPos = computeLampPos();
 			if (this.level().isInWorldBounds(lampPos)) {
 				var st = this.level().getBlockState(lampPos);
 				if (st.is(ua.smokedev1.endlesspaintings.registry.ModBlocks.GALLERY_LAMP)
 						&& st.getValue(ua.smokedev1.endlesspaintings.block.GalleryLampBlock.FACING) == this.direction) {
-					this.level().destroyBlock(lampPos, !creativeBreaker && this.level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS));
+					this.level().destroyBlock(lampPos, dropBlocks);
+				}
+			}
+			BlockPos plaquePos = computePlaquePos();
+			if (this.level().isInWorldBounds(plaquePos)) {
+				var st = this.level().getBlockState(plaquePos);
+				if (st.is(ua.smokedev1.endlesspaintings.registry.ModBlocks.GALLERY_PLAQUE)
+						&& st.getValue(ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.FACING) == this.direction) {
+					this.level().destroyBlock(plaquePos, dropBlocks);
 				}
 			}
 		}
@@ -311,6 +335,46 @@ public final class CustomPaintingEntity extends HangingEntity {
 									.setValue(ua.smokedev1.endlesspaintings.block.GalleryLampBlock.CENTER_OFFSET, evenWidth);
 					this.level().setBlock(lampPos, lampState, net.minecraft.world.level.block.Block.UPDATE_ALL);
 					this.level().playSound(null, lampPos, SoundEvents.LANTERN_PLACE, net.minecraft.sounds.SoundSource.BLOCKS, 0.9F, 1.1F);
+					if (!player.hasInfiniteMaterials()) {
+						stack.shrink(1);
+					}
+				}
+				return InteractionResult.sidedSuccess(this.level().isClientSide);
+			}
+			return InteractionResult.PASS;
+		}
+		// Right-clicking a painting with a Gallery Plaque mounts the nameplate dead-center directly below the painting
+		if (stack.is(ModItems.GALLERY_PLAQUE)) {
+			BlockPos plaquePos = computePlaquePos();
+			boolean evenWidth = getWidthBlocks() % 2 == 0;
+			BlockPos extPos = evenWidth ? ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.extensionPos(plaquePos, this.direction) : null;
+			if (!player.mayBuild() || !this.level().mayInteract(player, plaquePos)
+					|| (extPos != null && !this.level().mayInteract(player, extPos))) {
+				return InteractionResult.FAIL;
+			}
+			boolean mainFree = this.level().isInWorldBounds(plaquePos) && this.level().getBlockState(plaquePos).canBeReplaced();
+			boolean extFree = extPos == null || (this.level().isInWorldBounds(extPos) && this.level().getBlockState(extPos).canBeReplaced());
+			if (mainFree && extFree) {
+				if (!this.level().isClientSide) {
+					net.minecraft.world.level.block.state.BlockState plaqueState =
+							ua.smokedev1.endlesspaintings.registry.ModBlocks.GALLERY_PLAQUE.defaultBlockState()
+									.setValue(ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.FACING, this.direction)
+									.setValue(ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.PART,
+											evenWidth ? ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.Part.MAIN
+													: ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.Part.SINGLE);
+					this.level().setBlock(plaquePos, plaqueState, net.minecraft.world.level.block.Block.UPDATE_ALL);
+					if (extPos != null) {
+						net.minecraft.world.level.block.state.BlockState extState =
+								ua.smokedev1.endlesspaintings.registry.ModBlocks.GALLERY_PLAQUE.defaultBlockState()
+										.setValue(ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.FACING, this.direction)
+										.setValue(ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.PART,
+												ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.Part.EXTENSION);
+						this.level().setBlock(extPos, extState, net.minecraft.world.level.block.Block.UPDATE_ALL);
+					}
+					if (this.level().getBlockEntity(plaquePos) instanceof ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlockEntity plaqueBe) {
+						plaqueBe.setOwner(player.getUUID());
+					}
+					this.level().playSound(null, plaquePos, SoundEvents.WOOD_PLACE, net.minecraft.sounds.SoundSource.BLOCKS, 0.9F, 1.05F);
 					if (!player.hasInfiniteMaterials()) {
 						stack.shrink(1);
 					}

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north,part=single":    { "model": "endless_paintings:block/gallery_plaque" },
+    "facing=east,part=single":     { "model": "endless_paintings:block/gallery_plaque", "y": 90 },
+    "facing=south,part=single":    { "model": "endless_paintings:block/gallery_plaque", "y": 180 },
+    "facing=west,part=single":     { "model": "endless_paintings:block/gallery_plaque", "y": 270 },
+    "facing=north,part=main":      { "model": "endless_paintings:block/gallery_plaque_half" },
+    "facing=east,part=main":       { "model": "endless_paintings:block/gallery_plaque_half", "y": 90 },
+    "facing=south,part=main":      { "model": "endless_paintings:block/gallery_plaque_half", "y": 180 },
+    "facing=west,part=main":       { "model": "endless_paintings:block/gallery_plaque_half", "y": 270 },
+    "facing=north,part=extension": { "model": "endless_paintings:block/gallery_plaque_half" },
+    "facing=east,part=extension":  { "model": "endless_paintings:block/gallery_plaque_half", "y": 90 },
+    "facing=south,part=extension": { "model": "endless_paintings:block/gallery_plaque_half", "y": 180 },
+    "facing=west,part=extension":  { "model": "endless_paintings:block/gallery_plaque_half", "y": 270 }
+  }
+}

@@ -175,6 +175,62 @@ public final class AtelierWidgets {
 	}
 
 	/**
+	 * Renders a walnut-framed slide-out side wing meant to dock flush against the right wall of the Easel GUI.
+	 * Draw BEFORE the main Easel GUI texture so its left edge tucks seamlessly underneath the Easel's walnut frame.
+	 */
+	public static void drawRightDockedWing(GuiGraphics g, int x, int y, int w, int h) {
+		int outDark = 0xFF20140E;
+		int woodHi = 0xFFB0804E;
+		int woodMid = 0xFF82562E;
+		int woodDark = 0xFF5A391C;
+		int brassHi = 0xFFF2D078;
+		int brassMid = 0xFFC49A42;
+		int brassDark = 0xFF7A581E;
+
+		// Soft exterior drop shadow below & right
+		g.fill(x, y + h, x + w - 1, y + h + 1, 0x3A140B06);
+		g.fill(x + w, y + 1, x + w + 1, y + h, 0x2E140B06);
+
+		// Outer 1px espresso outline (top, bottom, right — left edge flows under the Easel frame)
+		g.fill(x, y, x + w - 1, y + 1, outDark);
+		g.fill(x, y + h - 1, x + w - 1, y + h, outDark);
+		g.fill(x + w - 1, y + 1, x + w, y + h - 1, outDark);
+
+		// 3px carved walnut moulding (top, bottom, right)
+		g.fill(x, y + 1, x + w - 1, y + 4, woodMid);
+		g.fill(x, y + h - 4, x + w - 1, y + h - 1, woodMid);
+		g.fill(x + w - 4, y + 1, x + w - 1, y + h - 1, woodMid);
+
+		// Sculpted wood bevel ridges
+		g.fill(x, y + 1, x + w - 2, y + 2, woodHi);
+		g.fill(x + w - 4, y + 3, x + w - 3, y + h - 3, woodHi);
+		g.fill(x, y + 3, x + w - 3, y + 4, woodDark);
+		g.fill(x + w - 2, y + 2, x + w - 1, y + h - 2, woodDark);
+		g.fill(x, y + h - 2, x + w - 2, y + h - 1, woodDark);
+
+		// Subtle wood grain ticks along right edge
+		for (int gy = y + 8; gy < y + h - 8; gy += 6) {
+			g.fill(x + w - 3, gy, x + w - 2, gy + 2, woodDark);
+		}
+
+		// Antique-gold corner brackets on top-right and bottom-right corners
+		g.fill(x + w - 5, y + 1, x + w - 1, y + 2, brassHi);
+		g.fill(x + w - 2, y + 1, x + w - 1, y + 5, brassHi);
+		g.fill(x + w - 4, y + 2, x + w - 2, y + 4, brassMid);
+		g.fill(x + w - 4, y + 3, x + w - 3, y + 4, brassDark);
+
+		g.fill(x + w - 2, y + h - 5, x + w - 1, y + h - 1, brassHi);
+		g.fill(x + w - 5, y + h - 2, x + w - 1, y + h - 1, brassDark);
+		g.fill(x + w - 4, y + h - 4, x + w - 2, y + h - 2, brassMid);
+
+		// Warm parchment recessed interior (tucks smoothly behind Easel frame on the left)
+		g.fillGradient(x, y + 4, x + w - 4, y + h - 4, 0xFFE6D9C2, 0xFFD9C7AA);
+		g.fill(x, y + 4, x + w - 4, y + 5, 0xFFA68F70);
+		g.fill(x + w - 5, y + 4, x + w - 4, y + h - 4, 0xFFF4EAD8);
+		g.fill(x, y + h - 5, x + w - 4, y + h - 4, 0xFFF4EAD8);
+	}
+
+	/**
 	 * Draws two antique-brass hinge clasps straddling the seam between a left-docked wing and the Easel frame.
 	 * Call AFTER blitting the main Easel GUI texture.
 	 */

@@ -10,6 +10,15 @@
       ]
     },
     {
+      "type": "bitmap",
+      "file": "endless_paintings:font/tracing_icons.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": [
+        "\uE00D\uE00E\uE00F"
+      ]
+    },
+    {
       "type": "reference",
       "id": "minecraft:default"
     }

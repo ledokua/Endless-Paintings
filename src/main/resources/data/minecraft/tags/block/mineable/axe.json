@@ -3,6 +3,8 @@
   "values": [
     "endless_paintings:easel",
     "endless_paintings:copy_table",
+    "endless_paintings:tracing_table",
+    "endless_paintings:gallery_plaque",
     "endless_paintings:desk_frame"
   ]
 }

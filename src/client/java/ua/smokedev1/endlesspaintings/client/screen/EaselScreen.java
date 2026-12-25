@@ -260,6 +260,8 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 	private EditBox paletteNameBox;
 	private Button createButton;
 	private Button accessToggleButton;
+	private Button tracingGuideButton;
+	private Button tracingAutoButton;
 	private Button accessModeButton;
 	private Button addTrustedButton;
 	private Button brushSizeButton;
@@ -290,6 +292,22 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 	private boolean showAccessPanel = false;
 	private boolean showSizePanel = false;
 	private boolean showPalettePanel = false;
+	// Paint-by-Numbers overlay state: 1 = Zone Highlight + Numbers, 2 = Color Ghost + Zone + Numbers, 0 = Off
+	private static final int TRACING_WING_X = GUI_W - 2;
+	private static final int TRACING_WING_Y = 18;
+	private static final int TRACING_WING_W = 66;
+	private static final int TRACING_WING_H = 161;
+	private static boolean rememberedTracingAutoAdvance = true;
+	private int tracingGuideMode = 1;
+	private boolean tracingAutoAdvance = rememberedTracingAutoAdvance;
+	private int selectedTracingZone = -1;
+	private int prevSelectedZoneRem = -1;
+	private ua.smokedev1.endlesspaintings.data.TracingTemplateData cachedTracingTpl = null;
+	private List<int[]> cachedTracingRegionCenters = List.of(); // each int[] = {zone, cx, cy, pixelCount}
+	private ua.smokedev1.endlesspaintings.data.TracingTemplateData cachedRemTpl = null;
+	private int[] cachedZoneRem = new int[0];
+	private int cachedTotalRem = 0;
+	private boolean tracingRemDirty = true;
 	private int pendingBlockW = 2;
 	private int pendingBlockH = 2;
 	private boolean resizeScaleMode = true;
@@ -403,6 +421,26 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 			}
 			updateRightPanelVisibility();
 		}, 18, true, false));
+
+		// Paint-by-Numbers guide mode & auto-advance buttons live inside the right-docked Tracing Wing
+		this.tracingGuideButton = addRenderableWidget(new OakButton(lx + TRACING_WING_X + 5, ty + TRACING_WING_Y + 18, 55, 14, tracingGuideLabel(), b -> {
+			tracingGuideMode = (tracingGuideMode == 1) ? 2 : (tracingGuideMode == 2 ? 0 : 1);
+			if (tracingGuideMode == 0) {
+				selectedTracingZone = -1;
+				prevSelectedZoneRem = -1;
+			} else {
+				ensureTracingZoneSelected();
+			}
+			tracingGuideButton.setMessage(tracingGuideLabel());
+			updateRightPanelVisibility();
+		}, -1, false, false));
+
+		this.tracingAutoButton = addRenderableWidget(new OakButton(lx + TRACING_WING_X + 5, ty + TRACING_WING_Y + 143, 55, 13, tracingAutoLabel(), b -> {
+			tracingAutoAdvance = !tracingAutoAdvance;
+			rememberedTracingAutoAdvance = tracingAutoAdvance;
+			tracingAutoButton.setMessage(tracingAutoLabel());
+			updateRightPanelVisibility();
+		}, -1, false, false));
 
 		// Right panel (Normal): Title box + Create button with checkmark icon
 		this.titleBox = new EditBox(this.font, lx + 218, ty + 100, 88, 12, Component.translatable("gui.endless_paintings.title_label"));
@@ -688,6 +726,8 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 		canvasDirty = true;
 		draftModified = false;
 		autosaveTicks = 0;
+		selectedTracingZone = -1;
+		updateRightPanelVisibility();
 	}
 
 	private void loadDraftBytes(PaintingSize size, byte[] pngBytes) {
@@ -741,6 +781,7 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 			if (canvasSizeButton != null) {
 				canvasSizeButton.setMessage(Component.literal(selectedSize.label()));
 			}
+			updateRightPanelVisibility();
 		} catch (Exception e) {
 			EndlessPaintingsMod.LOGGER.warn("Failed to load easel draft in Paint Studio: {}", e.getMessage());
 		}
@@ -788,6 +829,24 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 			accessToggleButton.visible = canManage;
 			if (accessToggleButton instanceof OakButton ob) {
 				ob.setActiveHighlight(showAccessPanel);
+			}
+		}
+		if (tracingGuideButton != null) {
+			var tpl = activeTracingTemplate();
+			tracingGuideButton.visible = tpl != null;
+			tracingGuideButton.setMessage(tracingGuideLabel());
+			if (tracingGuideButton instanceof OakButton ob) {
+				ob.setActiveHighlight(tpl != null && tracingGuideMode != 0);
+			}
+			if (tracingAutoButton != null) {
+				tracingAutoButton.visible = tpl != null;
+				tracingAutoButton.setMessage(tracingAutoLabel());
+				if (tracingAutoButton instanceof OakButton ob) {
+					ob.setActiveHighlight(tpl != null && tracingAutoAdvance);
+				}
+			}
+			if (tpl != null && tracingGuideMode != 0 && selectedTracingZone < 0) {
+				ensureTracingZoneSelected();
 			}
 		}
 
@@ -1015,6 +1074,8 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 		}
 		currentStrokeSpent = 0;
 		flushPaintDelta();
+		tracingRemDirty = true;
+		checkTracingZoneAutoAdvance();
 	}
 
 	private void pushUndoSnapshot() {
@@ -1681,6 +1742,10 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 		if ((button == 0 || button == 1) && handleToolOptionsClick(mouseX, mouseY, button)) {
 			return true;
 		}
+		// Right-docked Paint-by-Numbers wing swatch clicks
+		if ((button == 0 || button == 1) && handleTracingWingClick(mouseX, mouseY)) {
+			return true;
+		}
 
 		// Right-click brush size button to decrement smoothly (8..1)
 		if (button == 1 && brushSizeButton != null && brushSizeButton.isMouseOver(mouseX, mouseY)) {
@@ -2145,6 +2210,235 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 		return true;
 	}
 
+	private static Component iconGlyph(String glyph) {
+		return Component.literal(glyph).withStyle(
+				net.minecraft.network.chat.Style.EMPTY
+						.withFont(EndlessPaintingsMod.id("icons"))
+						.withColor(0xFFFFFF)
+		);
+	}
+
+	private Component tracingGuideLabel() {
+		return switch (tracingGuideMode) {
+			case 2 -> Component.empty().append(iconGlyph("\uE006")).append(Component.literal(" "))
+					.append(Component.translatable("gui.endless_paintings.tracing_guide.ghost"));
+			case 0 -> Component.empty().append(iconGlyph("\uE00F")).append(Component.literal(" "))
+					.append(Component.translatable("gui.endless_paintings.tracing_guide.off"));
+			default -> Component.empty().append(iconGlyph("\uE00E")).append(Component.literal(" "))
+					.append(Component.translatable("gui.endless_paintings.tracing_guide.zone"));
+		};
+	}
+
+	private Component tracingAutoLabel() {
+		return Component.empty()
+				.append(iconGlyph(tracingAutoAdvance ? "\uE00D" : "\uE00F"))
+				.append(Component.literal(" "))
+				.append(Component.translatable("gui.endless_paintings.tracing_guide.auto"));
+	}
+
+	private void selectTracingZone(ua.smokedev1.endlesspaintings.data.TracingTemplateData tpl, int zoneIdx) {
+		if (tpl == null || zoneIdx < 0 || zoneIdx >= tpl.palette().size()) return;
+		selectedTracingZone = zoneIdx;
+		setActiveColorFromRgb(tpl.palette().get(zoneIdx));
+		prevSelectedZoneRem = countRemainingPixelsInZone(tpl, zoneIdx);
+	}
+
+	private void ensureTracingZoneSelected() {
+		var tpl = activeTracingTemplate();
+		if (tpl == null || tpl.palette().isEmpty()) {
+			selectedTracingZone = -1;
+			prevSelectedZoneRem = -1;
+			return;
+		}
+		if (selectedTracingZone >= 0 && selectedTracingZone < tpl.palette().size()) {
+			return;
+		}
+		// Pick the first unfinished zone (or 0 if all finished) and load its exact color
+		int pick = 0;
+		for (int i = 0; i < tpl.palette().size(); i++) {
+			if (countRemainingPixelsInZone(tpl, i) > 0) {
+				pick = i;
+				break;
+			}
+		}
+		selectTracingZone(tpl, pick);
+	}
+
+	private void ensureTracingCountsFresh(ua.smokedev1.endlesspaintings.data.TracingTemplateData tpl) {
+		if (!tracingRemDirty && !canvasDirty && tpl == cachedRemTpl && cachedZoneRem.length == tpl.palette().size()) {
+			return;
+		}
+		int n = tpl.palette().size();
+		if (cachedZoneRem.length != n) {
+			cachedZoneRem = new int[n];
+		} else {
+			Arrays.fill(cachedZoneRem, 0);
+		}
+		int total = 0;
+		if (tpl.width() == canvasW && tpl.height() == canvasH) {
+			flattenLayers();
+			int[] targets = new int[n];
+			for (int i = 0; i < n; i++) {
+				targets[i] = tpl.palette().get(i) & 0x00FFFFFF;
+			}
+			for (int py = 0; py < canvasH; py++) {
+				int row = py * canvasW;
+				for (int px = 0; px < canvasW; px++) {
+					int z = tpl.zoneAt(px, py);
+					if (z >= 0 && z < n && (pixels[row + px] & 0x00FFFFFF) != targets[z]) {
+						cachedZoneRem[z]++;
+						total++;
+					}
+				}
+			}
+		}
+		cachedTotalRem = total;
+		cachedRemTpl = tpl;
+		tracingRemDirty = false;
+	}
+
+	private void checkTracingZoneAutoAdvance() {
+		var tpl = activeTracingTemplate();
+		if (tpl == null || tracingGuideMode == 0 || selectedTracingZone < 0 || selectedTracingZone >= tpl.palette().size()) {
+			return;
+		}
+		int nowRem = countRemainingPixelsInZone(tpl, selectedTracingZone);
+		if (prevSelectedZoneRem > 0 && nowRem == 0) {
+			var player = Minecraft.getInstance().player;
+			int n = tpl.palette().size();
+			int nextZone = -1;
+			for (int off = 1; off < n; off++) {
+				int cand = (selectedTracingZone + off) % n;
+				if (countRemainingPixelsInZone(tpl, cand) > 0) {
+					nextZone = cand;
+					break;
+				}
+			}
+			if (player != null) {
+				if (nextZone < 0) {
+					player.playSound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.35F, 1.35F);
+				} else {
+					player.playSound(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 0.65F, 1.35F);
+				}
+			}
+			if (tracingAutoAdvance && nextZone >= 0) {
+				selectTracingZone(tpl, nextZone);
+				return;
+			}
+		}
+		prevSelectedZoneRem = nowRem;
+	}
+
+	private int countRemainingPixelsInZone(ua.smokedev1.endlesspaintings.data.TracingTemplateData tpl, int zoneIdx) {
+		if (tpl == null || zoneIdx < 0 || zoneIdx >= tpl.palette().size()) {
+			return 0;
+		}
+		ensureTracingCountsFresh(tpl);
+		return zoneIdx < cachedZoneRem.length ? cachedZoneRem[zoneIdx] : 0;
+	}
+
+	private List<int[]> getTracingRegionCenters(ua.smokedev1.endlesspaintings.data.TracingTemplateData tpl) {
+		if (tpl == cachedTracingTpl && !cachedTracingRegionCenters.isEmpty()) {
+			return cachedTracingRegionCenters;
+		}
+		int w = tpl.width();
+		int h = tpl.height();
+		boolean[] visited = new boolean[w * h];
+		int[] qx = new int[w * h];
+		int[] qy = new int[w * h];
+		List<int[]> centers = new java.util.ArrayList<>();
+		for (int sy = 0; sy < h; sy++) {
+			for (int sx = 0; sx < w; sx++) {
+				int start = sy * w + sx;
+				if (visited[start]) continue;
+				int zone = tpl.zoneAt(sx, sy);
+				int head = 0, tail = 0;
+				qx[tail] = sx;
+				qy[tail] = sy;
+				tail++;
+				visited[start] = true;
+				long sumX = 0, sumY = 0;
+				while (head < tail) {
+					int cx = qx[head];
+					int cy = qy[head];
+					head++;
+					sumX += cx;
+					sumY += cy;
+					if (cx > 0 && !visited[cy * w + cx - 1] && tpl.zoneAt(cx - 1, cy) == zone) {
+						visited[cy * w + cx - 1] = true;
+						qx[tail] = cx - 1; qy[tail] = cy; tail++;
+					}
+					if (cx + 1 < w && !visited[cy * w + cx + 1] && tpl.zoneAt(cx + 1, cy) == zone) {
+						visited[cy * w + cx + 1] = true;
+						qx[tail] = cx + 1; qy[tail] = cy; tail++;
+					}
+					if (cy > 0 && !visited[(cy - 1) * w + cx] && tpl.zoneAt(cx, cy - 1) == zone) {
+						visited[(cy - 1) * w + cx] = true;
+						qx[tail] = cx; qy[tail] = cy - 1; tail++;
+					}
+					if (cy + 1 < h && !visited[(cy + 1) * w + cx] && tpl.zoneAt(cx, cy + 1) == zone) {
+						visited[(cy + 1) * w + cx] = true;
+						qx[tail] = cx; qy[tail] = cy + 1; tail++;
+					}
+				}
+				if (tail >= 4) {
+					int avgX = (int) (sumX / tail);
+					int avgY = (int) (sumY / tail);
+					// Ensure label anchor actually sits inside this connected component
+					if (tpl.zoneAt(avgX, avgY) != zone) {
+						int bestIdx = 0;
+						long bestDist = Long.MAX_VALUE;
+						for (int k = 0; k < tail; k++) {
+							long dx = qx[k] - avgX;
+							long dy = qy[k] - avgY;
+							long d = dx * dx + dy * dy;
+							if (d < bestDist) {
+								bestDist = d;
+								bestIdx = k;
+							}
+						}
+						avgX = qx[bestIdx];
+						avgY = qy[bestIdx];
+					}
+					centers.add(new int[]{zone, avgX, avgY, tail});
+				}
+			}
+		}
+		cachedTracingTpl = tpl;
+		cachedTracingRegionCenters = centers;
+		return centers;
+	}
+
+	private @Nullable ua.smokedev1.endlesspaintings.data.TracingTemplateData activeTracingTemplate() {
+		net.minecraft.world.item.ItemStack in = menu.getSlot(EaselMenu.SLOT_INPUT).getItem();
+		return in.isEmpty() ? null : in.get(ua.smokedev1.endlesspaintings.registry.ModDataComponents.TRACING_TEMPLATE);
+	}
+
+	private boolean handleTracingWingClick(double mx, double my) {
+		var tpl = activeTracingTemplate();
+		if (tpl == null) return false;
+		List<Integer> tPal = tpl.palette();
+		int wx = leftPos + TRACING_WING_X;
+		int wy = topPos + TRACING_WING_Y;
+		int startX = wx + 7;
+		int startY = wy + 37;
+		for (int i = 0; i < tPal.size(); i++) {
+			int col = i % 4;
+			int row = i / 4;
+			int sx = startX + col * 13;
+			int sy = startY + row * 13;
+			if (mx >= sx && mx < sx + 12 && my >= sy && my < sy + 12) {
+				if (tracingGuideMode == 0) {
+					tracingGuideMode = 1;
+					updateRightPanelVisibility();
+				}
+				selectTracingZone(tpl, i);
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private boolean handleSwatchClick(double mx, double my, int button) {
 		int[] palette = currentPalette().colors;
 		int visibleRows = showPalettePanel ? 3 : 2;
@@ -2180,6 +2474,18 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 	}
 
 	private void pickColorFromCanvas(int px, int py) {
+		var tpl = activeTracingTemplate();
+		if (tpl != null && tracingGuideMode != 0 && tpl.width() == canvasW && tpl.height() == canvasH) {
+			int zone = tpl.zoneAt(px, py);
+			if (zone >= 0 && zone < tpl.palette().size()) {
+				selectedTracingZone = zone;
+				setActiveColorFromRgb(tpl.palette().get(zone));
+				if (activeTool == Tool.EYEDROPPER) {
+					activeTool = Tool.BRUSH;
+				}
+				return;
+			}
+		}
 		flattenLayers();
 		setActiveColorFromRgb(pixels[py * canvasW + px]);
 		if (activeTool == Tool.EYEDROPPER) {
@@ -2234,12 +2540,19 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 		if (hasToolOptionsPanel()) {
 			renderToolOptionsPanel(g, x, y, mouseX, mouseY);
 		}
+		// 1b. Right-docked Paint-by-Numbers walnut side wing (drawn BEFORE STUDIO_GUI_TEX so its left edge tucks under the Easel frame)
+		if (activeTracingTemplate() != null) {
+			renderTracingWingPanel(g, x, y);
+		}
 
 		g.blit(STUDIO_GUI_TEX, x, y, 0, 0, GUI_W, GUI_H, GUI_W, GUI_H);
 
-		// Brass hinge clasps straddling the walnut seam of the docked Tool Options wing
+		// Brass hinge clasps straddling the walnut seams of docked side wings
 		if (hasToolOptionsPanel()) {
 			AtelierWidgets.drawLeftDockHinges(g, x, y + TOOL_OPT_Y, TOOL_OPT_H);
+		}
+		if (activeTracingTemplate() != null) {
+			AtelierWidgets.drawLeftDockHinges(g, x + GUI_W - 1, y + TRACING_WING_Y, TRACING_WING_H);
 		}
 
 		// 1b. Ghost Paint Bucket icon inside empty side Paint Slot (-28, 46)
@@ -2390,6 +2703,121 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 
 		if (canvasTextureId != null) {
 			g.blit(canvasTextureId, dx, dy, dw, dh, 0.0f, 0.0f, canvasW, canvasH, canvasW, canvasH);
+		}
+
+		// Paint-by-Numbers overlay: optional color ghost, unmistakable pulsing active-zone highlight, and readable zone numbers
+		var tracingTpl = activeTracingTemplate();
+		if (tracingTpl != null && tracingGuideMode != 0 && tracingTpl.width() == canvasW && tracingTpl.height() == canvasH) {
+			if (selectedTracingZone < 0 || selectedTracingZone >= tracingTpl.palette().size()) {
+				ensureTracingZoneSelected();
+			}
+			// Mode 2: soft watercolor color ghost of all unpainted zones
+			if (tracingGuideMode == 2) {
+				for (int py = 0; py < canvasH; py++) {
+					int row = py * canvasW;
+					for (int px = 0; px < canvasW; px++) {
+						int z = tracingTpl.zoneAt(px, py);
+						int targetRgb = tracingTpl.palette().get(z) & 0x00FFFFFF;
+						if ((pixels[row + px] & 0x00FFFFFF) != targetRgb) {
+							fillCanvasPixel(g, r, px, py, 0x66000000 | targetRgb);
+						}
+					}
+				}
+			}
+			// High-contrast pulsing highlight for ALL unpainted pixels of the currently selected zone
+			if (selectedTracingZone >= 0 && selectedTracingZone < tracingTpl.palette().size()) {
+				int targetRgb = tracingTpl.palette().get(selectedTracingZone) & 0x00FFFFFF;
+				float pulse = 0.55f + 0.35f * Mth.sin((System.currentTimeMillis() % 1200L) / 1200.0f * Mth.TWO_PI);
+				int aHi = Mth.clamp(Math.round(pulse * 215.0f), 110, 225);
+				int aLo = Mth.clamp(Math.round(pulse * 145.0f), 75, 165);
+				int hiColor = (aHi << 24) | 0xFF8C1A; // vivid warm amber-orange
+				int loColor = (aLo << 24) | 0xFFE04D; // bright gold checkerboard partner
+				for (int py = 0; py < canvasH; py++) {
+					int row = py * canvasW;
+					for (int px = 0; px < canvasW; px++) {
+						if (tracingTpl.zoneAt(px, py) == selectedTracingZone) {
+							int cur = pixels[row + px] & 0x00FFFFFF;
+							if (cur != targetRgb) {
+								fillCanvasPixel(g, r, px, py, ((px + py) & 1) == 0 ? hiColor : loColor);
+							}
+						}
+					}
+				}
+			}
+			// Zone numbers: cleanly scaled inside each cell when zoomed in, or at connected-region centers at normal zoom
+			if (r[4] >= 8.5f) {
+				for (int py = 0; py < canvasH; py++) {
+					int gy = Math.round(r[1] + py * r[4]);
+					if (gy + r[4] < vy || gy > vy + VIEW_SIZE) continue;
+					int row = py * canvasW;
+					for (int px = 0; px < canvasW; px++) {
+						int gx = Math.round(r[0] + px * r[4]);
+						if (gx + r[4] < vx || gx > vx + VIEW_SIZE) continue;
+						int zone = tracingTpl.zoneAt(px, py);
+						int cur = pixels[row + px] & 0x00FFFFFF;
+						if (cur != (tracingTpl.palette().get(zone) & 0x00FFFFFF)) {
+							String lbl = String.valueOf(zone + 1);
+							int tw = Math.max(1, this.font.width(lbl));
+							float sc = Math.min(0.68f, Math.min((r[4] * 0.74f) / tw, (r[4] * 0.62f) / 8.0f));
+							int txtColor = (zone == selectedTracingZone) ? 0xFF1F0C00 : 0xBB3A2414;
+							g.pose().pushPose();
+							g.pose().translate(r[0] + (px + 0.5f) * r[4], r[1] + (py + 0.5f) * r[4], 0.0f);
+							g.pose().scale(sc, sc, 1.0f);
+							g.drawString(this.font, lbl, -tw / 2, -4, txtColor, false);
+							g.pose().popPose();
+						}
+					}
+				}
+			} else {
+				for (int[] reg : getTracingRegionCenters(tracingTpl)) {
+					int zone = reg[0];
+					int cx = reg[1];
+					int cy = reg[2];
+					int area = reg[3];
+					// Show labels on all regions of selected zone (>= 4 px) and larger regions of other zones (>= 14 px)
+					if (zone != selectedTracingZone && area < 14) continue;
+					int targetRgb = tracingTpl.palette().get(zone) & 0x00FFFFFF;
+					if ((pixels[cy * canvasW + cx] & 0x00FFFFFF) == targetRgb) continue;
+					int sx = Math.round(r[0] + (cx + 0.5f) * r[4]);
+					int sy = Math.round(r[1] + (cy + 0.5f) * r[4]);
+					if (sx < vx + 4 || sx > vx + VIEW_SIZE - 4 || sy < vy + 4 || sy > vy + VIEW_SIZE - 4) continue;
+					String lbl = String.valueOf(zone + 1);
+					float sc = 0.65f;
+					int tw = Math.round(this.font.width(lbl) * sc);
+					int pillBg = (zone == selectedTracingZone) ? 0xDD2B1508 : 0xAA3A2414;
+					int pillTxt = (zone == selectedTracingZone) ? 0xFFFFE57A : 0xFFF5E6C8;
+					g.fill(sx - tw / 2 - 2, sy - 4, sx + (tw + 1) / 2 + 2, sy + 4, pillBg);
+					g.pose().pushPose();
+					g.pose().translate(sx, sy, 0.0f);
+					g.pose().scale(sc, sc, 1.0f);
+					g.drawString(this.font, lbl, -this.font.width(lbl) / 2, -4, pillTxt, false);
+					g.pose().popPose();
+				}
+			}
+			// Compact HUD badge at top-left of viewport: active zone swatch + pixel-art icon/remaining (+ hovered zone)
+			if (selectedTracingZone >= 0 && selectedTracingZone < tracingTpl.palette().size()) {
+				int rem = countRemainingPixelsInZone(tracingTpl, selectedTracingZone);
+				net.minecraft.network.chat.MutableComponent badge = Component.literal("#" + (selectedTracingZone + 1));
+				if (rem == 0) {
+					badge.append(Component.literal(" ")).append(iconGlyph("\uE00D"));
+				} else {
+					badge.append(Component.literal(" • " + rem));
+				}
+				if (isInsideViewport(mouseX, mouseY)) {
+					int[] hp = screenToCanvasPixel(mouseX, mouseY);
+					if (hp != null) {
+						int hz = tracingTpl.zoneAt(hp[0], hp[1]);
+						if (hz != selectedTracingZone) {
+							badge.append(Component.literal("  → #" + (hz + 1)));
+						}
+					}
+				}
+				int bw = this.font.width(badge) + 14;
+				g.fill(vx + 2, vy + 2, vx + 2 + bw, vy + 13, 0xCC2B1C12);
+				g.fill(vx + 4, vy + 4, vx + 11, vy + 11, tracingTpl.palette().get(selectedTracingZone));
+				g.renderOutline(vx + 4, vy + 4, 7, 7, 0xFFEED07A);
+				g.drawString(this.font, badge, vx + 14, vy + 4, rem == 0 ? 0xFFA4E8A8 : 0xFFFFF6E6, false);
+			}
 		}
 
 		// Subtle pixel grid when zoomed >= 3x
@@ -2597,6 +3025,88 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 		}
 	}
 
+	private void renderTracingWingPanel(GuiGraphics g, int lx, int ty) {
+		var tpl = activeTracingTemplate();
+		if (tpl == null) return;
+		int wx = lx + TRACING_WING_X;
+		int wy = ty + TRACING_WING_Y;
+		AtelierWidgets.drawRightDockedWing(g, wx, wy, TRACING_WING_W, TRACING_WING_H);
+
+		// Overall completion percentage header (uses O(1) cached counts)
+		ensureTracingCountsFresh(tpl);
+		int totalPx = tpl.width() * tpl.height();
+		int totalRem = cachedTotalRem;
+		List<Integer> tPal = tpl.palette();
+		int[] remCounts = cachedZoneRem;
+		int pct = totalPx > 0 ? Math.max(0, Math.min(100, (totalPx - totalRem) * 100 / totalPx)) : 0;
+		Component hdr = Component.empty()
+				.append(iconGlyph(pct == 100 ? "\uE00D" : "\uE00E"))
+				.append(Component.literal(" " + pct + "%"));
+		AtelierWidgets.drawFittedText(g, this.font, hdr,
+				wx + 32, wy + 11, 54, pct == 100 ? 0xFF2E6B30 : 0xFF4A331E, false);
+
+		// Numbered color swatches (4 cols x up to 6 rows of 12x12)
+		int startX = wx + 7;
+		int startY = wy + 37;
+		for (int i = 0; i < tPal.size(); i++) {
+			int col = i % 4;
+			int row = i / 4;
+			int px = startX + col * 13;
+			int py = startY + row * 13;
+			int c = tPal.get(i);
+			boolean done = remCounts[i] == 0;
+			boolean sel = (tracingGuideMode != 0 && i == selectedTracingZone);
+			int border = sel ? 0xFFFFE57A : (done ? 0xFF5FA85F : 0xFF4A331E);
+			g.fill(px - 1, py - 1, px + 12, py + 12, border);
+			g.fill(px, py, px + 11, py + 11, c);
+			int rr = (c >> 16) & 0xFF;
+			int gg = (c >> 8) & 0xFF;
+			int bb = c & 0xFF;
+			int lum = (rr * 299 + gg * 587 + bb * 114) / 1000;
+			if (done) {
+				// Crisp 7x7 pixel-art checkmark (no skinny unifont glyph!)
+				int tickShadow = 0xAA1C3418;
+				int tickMain = lum > 140 ? 0xFF227A28 : 0xFF8EF086;
+				g.fill(px + 2, py + 6, px + 4, py + 8, tickShadow);
+				g.fill(px + 3, py + 7, px + 5, py + 9, tickShadow);
+				g.fill(px + 5, py + 5, px + 7, py + 8, tickShadow);
+				g.fill(px + 7, py + 3, px + 9, py + 6, tickShadow);
+				g.fill(px + 2, py + 5, px + 4, py + 7, tickMain);
+				g.fill(px + 3, py + 6, px + 5, py + 8, tickMain);
+				g.fill(px + 4, py + 6, px + 6, py + 8, tickMain);
+				g.fill(px + 5, py + 5, px + 7, py + 7, tickMain);
+				g.fill(px + 6, py + 4, px + 8, py + 6, tickMain);
+				g.fill(px + 7, py + 3, px + 9, py + 5, tickMain);
+			} else {
+				int ink = lum > 135 ? 0xFF1F1208 : 0xFFFFFFFF;
+				String lbl = String.valueOf(i + 1);
+				float sc = lbl.length() > 1 ? 0.62f : 0.72f;
+				g.pose().pushPose();
+				g.pose().translate(px + 5.5f, py + 5.5f, 0.0f);
+				g.pose().scale(sc, sc, 1.0f);
+				g.drawString(this.font, lbl, -this.font.width(lbl) / 2, -4, ink, false);
+				g.pose().popPose();
+			}
+		}
+
+		// Footer tray: active zone swatch + remaining pixels (or pixel-art check icon when done)
+		AtelierWidgets.drawTrayPanel(g, wx + 5, wy + 120, 55, 20);
+		if (tracingGuideMode != 0 && selectedTracingZone >= 0 && selectedTracingZone < tPal.size()) {
+			int ac = tPal.get(selectedTracingZone);
+			g.fill(wx + 9, wy + 125, wx + 19, wy + 135, ac);
+			g.renderOutline(wx + 9, wy + 125, 10, 10, 0xFF4A331E);
+			int rem = remCounts[selectedTracingZone];
+			Component info = rem == 0
+					? Component.literal("#" + (selectedTracingZone + 1) + " ").append(iconGlyph("\uE00D"))
+					: Component.literal("#" + (selectedTracingZone + 1) + " • " + rem);
+			AtelierWidgets.drawFittedText(g, this.font, info,
+					wx + 39, wy + 130, 36, rem == 0 ? 0xFF2E6B30 : 0xFF3E2716, false);
+		} else {
+			AtelierWidgets.drawFittedText(g, this.font, tracingGuideLabel(),
+					wx + 32, wy + 130, 48, 0xFF7A634C, false);
+		}
+	}
+
 	private void drawMiniStepper(GuiGraphics g, int x, int y, int w, int h, String valueText, int mouseX, int mouseY) {
 		int btnW = 12;
 		boolean hovDec = mouseX >= x && mouseX < x + btnW && mouseY >= y && mouseY < y + h;
@@ -2632,7 +3142,6 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 		g.fill(hx - 1, hyMarker - 1, hx + HUE_W + 1, hyMarker + 2, 0xFFFFFFFF);
 		g.fill(hx, hyMarker, hx + HUE_W, hyMarker + 1, 0xFF221A15);
 
-		// Custom Palette Swatches (2 rows normal, or 3 rows + scrollbar in Palette Editor mode!)
 		int[] palette = currentPalette().colors;
 		int visibleRows = showPalettePanel ? 3 : 2;
 		int startRow = showPalettePanel ? paletteScrollRow : 0;
@@ -2750,6 +3259,29 @@ public final class EaselScreen extends AbstractContainerScreen<EaselMenu> {
 	}
 
 	private void renderStudioTooltips(GuiGraphics g, int mouseX, int mouseY) {
+		// Paint-by-Numbers right-docked wing swatch tooltips
+		var tracingTpl = activeTracingTemplate();
+		if (tracingTpl != null) {
+			List<Integer> tPal = tracingTpl.palette();
+			int startX = leftPos + TRACING_WING_X + 7;
+			int startY = topPos + TRACING_WING_Y + 37;
+			for (int i = 0; i < tPal.size(); i++) {
+				int col = i % 4;
+				int row = i / 4;
+				int px = startX + col * 13;
+				int py = startY + row * 13;
+				if (mouseX >= px && mouseX < px + 12 && mouseY >= py && mouseY < py + 12) {
+					int rem = countRemainingPixelsInZone(tracingTpl, i);
+					Component tip = rem == 0
+							? Component.empty().append(iconGlyph("\uE00D")).append(Component.literal(" "))
+									.append(Component.translatable("gui.endless_paintings.tracing_swatch_done", i + 1))
+							: Component.empty().append(iconGlyph("\uE00E")).append(Component.literal(" "))
+									.append(Component.translatable("gui.endless_paintings.tracing_swatch_left", i + 1, rem));
+					AtelierWidgets.renderTooltip(g, this.font, tip, mouseX, mouseY, this.width, this.height);
+					return;
+				}
+			}
+		}
 		// Side Paint Bucket widget sight-gauge tooltip
 		int bwx = leftPos + BUCKET_OFFSET_X;
 		int bwy = topPos + BUCKET_OFFSET_Y;

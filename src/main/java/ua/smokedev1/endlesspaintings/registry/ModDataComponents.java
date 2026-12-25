@@ -73,6 +73,15 @@ public final class ModDataComponents {
 					.build()
 	);
 
+	public static final DataComponentType<ua.smokedev1.endlesspaintings.data.TracingTemplateData> TRACING_TEMPLATE = Registry.register(
+			BuiltInRegistries.DATA_COMPONENT_TYPE,
+			EndlessPaintingsMod.id("tracing_template"),
+			DataComponentType.<ua.smokedev1.endlesspaintings.data.TracingTemplateData>builder()
+					.persistent(ua.smokedev1.endlesspaintings.data.TracingTemplateData.CODEC)
+					.networkSynchronized(ua.smokedev1.endlesspaintings.data.TracingTemplateData.STREAM_CODEC)
+					.build()
+	);
+
 	private ModDataComponents() {
 	}
 
