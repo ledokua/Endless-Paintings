@@ -82,7 +82,7 @@
   "gui.endless_paintings.colors_reduced": "Дуже деталізоване полотно: кольори трохи зменшено, щоб вкластися в ліміт розміру",
   "message.endless_paintings.easel_private": "Цей мольберт приватний",
   "message.endless_paintings.easel_unowned": "У цього мольберта немає власника. Його має налаштувати адміністратор",
-  "message.endless_paintings.claim_denied": "Не можна змінювати мотузки й лампи в чужому приваті",
+  "message.endless_paintings.claim_denied": "Не можна змінювати мотузки, лампи й таблички в чужому приваті",
   "message.endless_paintings.player_not_found": "Гравця не знайдено: %s",
   "gui.endless_paintings.admin.title": "Галерея картин (Адмін)",
   "gui.endless_paintings.admin.search": "Пошук за автором або хешем...",

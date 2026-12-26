@@ -326,7 +326,8 @@ public final class CustomPaintingEntity extends HangingEntity {
 		// Right-clicking a painting with a Gallery Lamp mounts the lamp dead-center directly above the painting
 		if (stack.is(ModItems.GALLERY_LAMP)) {
 			BlockPos lampPos = computeLampPos();
-			if (!player.mayBuild() || !this.level().mayInteract(player, lampPos)) {
+			if (!player.mayBuild() || !this.level().mayInteract(player, lampPos)
+					|| !ua.smokedev1.endlesspaintings.compat.ClaimProtection.mayEdit(player, this.level(), lampPos)) {
 				return InteractionResult.FAIL;
 			}
 			if (this.level().isInWorldBounds(lampPos) && this.level().getBlockState(lampPos).canBeReplaced()) {
@@ -353,7 +354,9 @@ public final class CustomPaintingEntity extends HangingEntity {
 			boolean evenWidth = getWidthBlocks() % 2 == 0;
 			BlockPos extPos = evenWidth ? ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlock.extensionPos(plaquePos, this.direction) : null;
 			if (!player.mayBuild() || !this.level().mayInteract(player, plaquePos)
-					|| (extPos != null && !this.level().mayInteract(player, extPos))) {
+					|| (extPos != null && !this.level().mayInteract(player, extPos))
+					|| !ua.smokedev1.endlesspaintings.compat.ClaimProtection.mayEdit(player, this.level(),
+							extPos != null ? java.util.List.of(plaquePos, extPos) : java.util.List.of(plaquePos))) {
 				return InteractionResult.FAIL;
 			}
 			boolean mainFree = this.level().isInWorldBounds(plaquePos) && this.level().getBlockState(plaquePos).canBeReplaced();

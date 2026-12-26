@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Land-claim checks for world edits a player makes through ropes and lamps, which bypass the normal block
+ * Land-claim checks for world edits a player makes through ropes, gallery lamps and plaques, which bypass the normal block
  * place/break events. Uses Open Parties and Claims when it is installed (looked up at runtime, so the mod is an
  * optional dependency); without it every edit is allowed, as before.
  */
@@ -91,7 +91,7 @@ public final class ClaimProtection {
 	/** Looks up the claims mod now instead of at the first check. Safe to call more than once. */
 	public static void init() {
 		if (!ensureInitialized() && !FabricLoader.getInstance().isModLoaded(OPAC_MOD_ID)) {
-			LOGGER.info("Open Parties and Claims not installed: ropes and gallery lamps are not claim-checked");
+			LOGGER.info("Open Parties and Claims not installed: ropes, gallery lamps and plaques are not claim-checked");
 		}
 	}
 
@@ -117,7 +117,7 @@ public final class ClaimProtection {
 			opacProtection = lookup.findVirtual(api, "getChunkProtection", MethodType.methodType(protection));
 			opacHasAccess = lookup.findVirtual(protection, "hasChunkAccess",
 					MethodType.methodType(boolean.class, Entity.class, ResourceLocation.class, int.class, int.class));
-			LOGGER.info("Open Parties and Claims found: ropes and gallery lamps respect claims");
+			LOGGER.info("Open Parties and Claims found: ropes, gallery lamps and plaques respect claims");
 		} catch (Throwable t) {
 			opacGet = null;
 			opacProtection = null;
