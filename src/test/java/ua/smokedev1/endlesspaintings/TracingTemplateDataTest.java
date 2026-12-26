@@ -48,4 +48,21 @@ class TracingTemplateDataTest {
 		String clean = ua.smokedev1.endlesspaintings.block.GalleryPlaqueBlockEntity.sanitizeDescription(raw);
 		assertEquals("Line 1a\nLine 2\nLine 3 Line 4", clean);
 	}
+
+	@Test
+	void tracingTemplateDeflateCompressesAndDecompressesSafely() {
+		byte[] zones = new byte[128 * 128];
+		for (int y = 0; y < 128; y++) {
+			for (int x = 0; x < 128; x++) {
+				zones[y * 128 + x] = (byte) ((x / 16 + y / 16) % 12);
+			}
+		}
+		byte[] compressed = TracingTemplateData.compressZones(zones);
+		assertTrue(compressed.length < 1024, "Expected strong Deflate compression, got " + compressed.length);
+		byte[] roundTrip = TracingTemplateData.decompressZones(compressed);
+		assertEquals(zones.length, roundTrip.length);
+		for (int i = 0; i < zones.length; i++) {
+			assertEquals(zones[i], roundTrip[i]);
+		}
+	}
 }

@@ -636,7 +636,15 @@ public final class EaselBlockEntity extends BlockEntity implements WorldlyContai
 		if (slot == SLOT_PAINT) {
 			return stack.is(ModItems.PAINT_BUCKET);
 		}
-		return slot == SLOT_INPUT && (stack.is(ModItems.BLANK_CANVAS) || stack.is(ModItems.UNFINISHED_PAINTING) || stack.is(ModItems.CUSTOM_PAINTING));
+		if (slot != SLOT_INPUT) return false;
+		if (stack.is(ModItems.BLANK_CANVAS) || stack.is(ModItems.UNFINISHED_PAINTING)) {
+			return true;
+		}
+		if (stack.is(ModItems.CUSTOM_PAINTING)) {
+			PaintingData data = stack.get(ModDataComponents.PAINTING_DATA);
+			return data != null && data.hasValidHash() && !data.copy();
+		}
+		return false;
 	}
 
 	@Override

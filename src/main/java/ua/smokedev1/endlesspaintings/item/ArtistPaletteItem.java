@@ -168,8 +168,9 @@ public final class ArtistPaletteItem extends Item {
 					PaletteData copied = getData(paletteStack);
 					player.displayClientMessage(Component.translatable("message.endless_paintings.palette_copied",
 							displayPaletteName(copied), copied.colors().size()).withStyle(ChatFormatting.GOLD), true);
+					player.level().playSound(null, player.blockPosition(), SoundEvents.DYE_USE,
+							net.minecraft.sounds.SoundSource.PLAYERS, 0.85F, 1.1F);
 				}
-				player.playSound(SoundEvents.DYE_USE, 0.85F, 1.1F);
 				return true;
 			}
 		}
@@ -190,9 +191,10 @@ public final class ArtistPaletteItem extends Item {
 					PaletteData copied = getData(paletteStack);
 					player.displayClientMessage(Component.translatable("message.endless_paintings.palette_copied",
 							displayPaletteName(copied), copied.colors().size()).withStyle(ChatFormatting.GOLD), true);
+					player.level().playSound(null, player.blockPosition(), SoundEvents.DYE_USE,
+							net.minecraft.sounds.SoundSource.PLAYERS, 0.85F, 1.1F);
 				}
 				slot.setChanged();
-				player.playSound(SoundEvents.DYE_USE, 0.85F, 1.1F);
 				return true;
 			}
 		}

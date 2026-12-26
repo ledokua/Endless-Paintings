@@ -74,7 +74,8 @@ public final class ModBlocks {
 					.mapColor(MapColor.WOOD)
 					.strength(1.0F)
 					.sound(SoundType.WOOD)
-					.noOcclusion())
+					.noOcclusion()
+					.pushReaction(PushReaction.DESTROY))
 	);
 
 	public static final Block VELVET_STANCHION = Registry.register(

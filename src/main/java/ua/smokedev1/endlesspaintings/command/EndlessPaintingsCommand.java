@@ -214,13 +214,28 @@ public final class EndlessPaintingsCommand {
 			return 0;
 		}
 		String hash = storage.resolvePrefix(hashInput).orElse(hashInput.toLowerCase());
-		if (!storage.ban(hash, reason, source.getTextName())) {
+		if (!ua.smokedev1.endlesspaintings.data.PaintingData.isValidHash(hash)) {
 			source.sendFailure(Component.literal("Invalid SHA-256 hash: " + hashInput));
 			return 0;
 		}
-		ua.smokedev1.endlesspaintings.network.ModNetworking.broadcastImageStatus(
-				source.getServer(), hash, ua.smokedev1.endlesspaintings.network.payload.ImageStatusUpdatePayload.STATUS_BANNED);
-		source.sendSuccess(() -> Component.literal("Banned painting hash " + hash.substring(0, 12) + "..."), true);
+		var server = source.getServer();
+		String actor = source.getTextName();
+		boolean queued = ua.smokedev1.endlesspaintings.network.ModNetworking.submitDiskTask(() -> {
+			boolean ok = storage.ban(hash, reason, actor);
+			server.execute(() -> {
+				if (!ok) {
+					source.sendFailure(Component.literal("Invalid SHA-256 hash: " + hashInput));
+					return;
+				}
+				ua.smokedev1.endlesspaintings.network.ModNetworking.broadcastImageStatus(
+						server, hash, ua.smokedev1.endlesspaintings.network.payload.ImageStatusUpdatePayload.STATUS_BANNED);
+				source.sendSuccess(() -> Component.literal("Banned painting hash " + hash.substring(0, 12) + "..."), true);
+			});
+		});
+		if (!queued) {
+			source.sendFailure(Component.literal("Disk thread is busy; try again in a moment."));
+			return 0;
+		}
 		return 1;
 	}
 
@@ -231,13 +246,27 @@ public final class EndlessPaintingsCommand {
 			return 0;
 		}
 		String hash = storage.resolvePrefix(hashInput).orElse(hashInput.toLowerCase());
-		if (!storage.unban(hash)) {
+		if (!ua.smokedev1.endlesspaintings.data.PaintingData.isValidHash(hash)) {
 			source.sendFailure(Component.literal("Hash was not banned or invalid: " + hashInput));
 			return 0;
 		}
-		ua.smokedev1.endlesspaintings.network.ModNetworking.broadcastImageStatus(
-				source.getServer(), hash, ua.smokedev1.endlesspaintings.network.payload.ImageStatusUpdatePayload.STATUS_AVAILABLE);
-		source.sendSuccess(() -> Component.literal("Unbanned painting hash " + hash.substring(0, 12) + "..."), true);
+		var server = source.getServer();
+		boolean queued = ua.smokedev1.endlesspaintings.network.ModNetworking.submitDiskTask(() -> {
+			boolean ok = storage.unban(hash);
+			server.execute(() -> {
+				if (!ok) {
+					source.sendFailure(Component.literal("Hash was not banned or invalid: " + hashInput));
+					return;
+				}
+				ua.smokedev1.endlesspaintings.network.ModNetworking.broadcastImageStatus(
+						server, hash, ua.smokedev1.endlesspaintings.network.payload.ImageStatusUpdatePayload.STATUS_AVAILABLE);
+				source.sendSuccess(() -> Component.literal("Unbanned painting hash " + hash.substring(0, 12) + "..."), true);
+			});
+		});
+		if (!queued) {
+			source.sendFailure(Component.literal("Disk thread is busy; try again in a moment."));
+			return 0;
+		}
 		return 1;
 	}
 

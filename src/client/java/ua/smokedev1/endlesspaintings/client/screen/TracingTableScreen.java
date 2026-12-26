@@ -216,8 +216,8 @@ public final class TracingTableScreen extends AbstractContainerScreen<TracingTab
 				return;
 			}
 			byte[] raw = Files.readAllBytes(path);
-			ImageValidatorAndEncoder.detectFormat(raw);
-			BufferedImage bi = ImageIO.read(new ByteArrayInputStream(raw));
+			ImageValidatorAndEncoder.ImageFormat fmt = ImageValidatorAndEncoder.detectFormat(raw);
+			BufferedImage bi = decodeSafeLocalImage(raw, fmt);
 			if (bi == null || bi.getWidth() <= 0 || bi.getHeight() <= 0) {
 				setStatusOnMain(Component.translatable("gui.endless_paintings.tracing_table.err_format"), 0xFFA82820);
 				return;
@@ -231,6 +231,32 @@ public final class TracingTableScreen extends AbstractContainerScreen<TracingTab
 			setStatusOnMain(Component.translatable("gui.endless_paintings.tracing_table.err_format"), 0xFFA82820);
 		} catch (Exception e) {
 			setStatusOnMain(Component.translatable("gui.endless_paintings.tracing_table.err_read"), 0xFFA82820);
+		}
+	}
+
+	private static BufferedImage decodeSafeLocalImage(byte[] raw, ImageValidatorAndEncoder.ImageFormat fmt)
+			throws ImageValidatorAndEncoder.ImageValidationException, java.io.IOException {
+		var readers = ImageIO.getImageReadersByFormatName(fmt.readerFormat());
+		if (!readers.hasNext()) {
+			throw new ImageValidatorAndEncoder.ImageValidationException("error.corrupt_image", "No reader");
+		}
+		var reader = readers.next();
+		try (var iis = ImageIO.createImageInputStream(new ByteArrayInputStream(raw))) {
+			if (iis == null) {
+				throw new ImageValidatorAndEncoder.ImageValidationException("error.corrupt_image", "Null stream");
+			}
+			reader.setInput(iis, true, true);
+			int w = reader.getWidth(0);
+			int h = reader.getHeight(0);
+			long pixels = (long) w * (long) h;
+			long maxHeap = Runtime.getRuntime().maxMemory();
+			if (w <= 0 || h <= 0 || w > 8192 || h > 8192 || pixels > 33_554_432L
+					|| (maxHeap != Long.MAX_VALUE && pixels * 4L > maxHeap / 4L)) {
+				throw new ImageValidatorAndEncoder.ImageValidationException("error.dimensions_too_large", "Image dimensions exceed safe client limit");
+			}
+			return reader.read(0);
+		} finally {
+			reader.dispose();
 		}
 	}
 

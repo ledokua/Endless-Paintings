@@ -50,6 +50,7 @@ public final class ModNetworking {
 	private static final Map<UUID, Long> LAST_ALBUM_MS = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_PALETTE_MS = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_PLAQUE_MS = new ConcurrentHashMap<>();
+	private static final Map<UUID, Long> LAST_TRACING_MS = new ConcurrentHashMap<>();
 	private static final Map<UUID, Long> LAST_IMAGE_REQ_MS = new ConcurrentHashMap<>();
 	private static final Map<UUID, int[]> EASEL_SYNC_REQ_WINDOW = new ConcurrentHashMap<>();
 	/** Paint deltas are summed per player and applied once per tick instead of dropping fast packets. */
@@ -142,6 +143,7 @@ public final class ModNetworking {
 			LAST_ALBUM_MS.remove(pid);
 			LAST_PALETTE_MS.remove(pid);
 			LAST_PLAQUE_MS.remove(pid);
+			LAST_TRACING_MS.remove(pid);
 			LAST_IMAGE_REQ_MS.remove(pid);
 			EASEL_SYNC_REQ_WINDOW.remove(pid);
 			CHUNK_ACK_WINDOW.remove(pid);
@@ -287,6 +289,7 @@ public final class ModNetworking {
 		LAST_ALBUM_MS.clear();
 		LAST_PALETTE_MS.clear();
 		LAST_PLAQUE_MS.clear();
+		LAST_TRACING_MS.clear();
 		LAST_IMAGE_REQ_MS.clear();
 		ImageTransferManager tm = transferManager;
 		transferManager = null;
@@ -1117,8 +1120,13 @@ public final class ModNetworking {
 
 	private static void handleTracingCreate(ua.smokedev1.endlesspaintings.network.payload.TracingCreatePayload payload, ServerPlayNetworking.Context context) {
 		ServerPlayer player = context.player();
+		MinecraftServer server = context.server();
 		if (player.isDeadOrDying() || !player.isAlive() || player.isSpectator()) return;
-		if (!allowRateLimited(LAST_DRAFT_MS, player.getUUID(), 250L)) return;
+		if (!allowRateLimited(LAST_TRACING_MS, player.getUUID(), 500L)) return;
+		if (!hasCreatePermission(player)) {
+			player.displayClientMessage(Component.translatable("error.endless_paintings.no_permission").withStyle(ChatFormatting.RED), true);
+			return;
+		}
 
 		if (!(player.containerMenu instanceof ua.smokedev1.endlesspaintings.menu.TracingTableMenu menu)
 				|| menu.containerId != payload.containerId()
@@ -1132,62 +1140,93 @@ public final class ModNetworking {
 		var template = ua.smokedev1.endlesspaintings.data.TracingTemplateData.sanitized(
 				payload.sizeIndex(), payload.width(), payload.height(), payload.palette(), payload.zoneIndices());
 
-		// Render a lightweight monochrome contour guide PNG so the 3D Easel shows the sketch outline cleanly
-		byte[] guidePng;
-		try {
-			java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(
-					template.width(), template.height(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
-			for (int y = 0; y < template.height(); y++) {
-				for (int x = 0; x < template.width(); x++) {
-					boolean edge = template.isZoneBoundary(x, y);
-					img.setRGB(x, y, edge ? 0xFFC5B69D : 0xFFE8DFCE);
-				}
-			}
-			java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream(4096);
-			javax.imageio.ImageIO.write(img, "PNG", baos);
-			guidePng = baos.toByteArray();
-		} catch (Exception e) {
+		// Guard against NBT bloat from high-entropy synthetic payloads
+		byte[] compressedZones = ua.smokedev1.endlesspaintings.data.TracingTemplateData.compressZones(template.zoneIndices());
+		if (compressedZones.length > ua.smokedev1.endlesspaintings.data.TracingTemplateData.MAX_SERIALIZED_ZONE_BYTES) {
+			player.displayClientMessage(Component.translatable("error.endless_paintings.draft_too_large").withStyle(ChatFormatting.RED), true);
 			return;
 		}
 
-		UUID draftId = UUID.randomUUID();
-		saveDraftToDiskAsync(draftId, guidePng);
+		ExecutorService io = diskIoExecutor;
+		if (io == null) return;
+		int containerId = menu.containerId;
+		UUID playerUuid = player.getUUID();
+		String playerName = player.getGameProfile().getName();
+		boolean writeToPalette = payload.writeToPalette();
 
-		var container = menu.getTableContainer();
-		container.removeItem(ua.smokedev1.endlesspaintings.menu.TracingTableMenu.SLOT_CANVAS, 1);
-
-		if (payload.writeToPalette()) {
-			net.minecraft.world.item.ItemStack palStack = container.getItem(ua.smokedev1.endlesspaintings.menu.TracingTableMenu.SLOT_PALETTE);
-			if (palStack.is(ua.smokedev1.endlesspaintings.registry.ModItems.ARTIST_PALETTE) && palStack.getCount() == 1) {
-				var cur = ua.smokedev1.endlesspaintings.item.ArtistPaletteItem.getData(palStack);
-				if (cur.isEmpty()) {
-					ua.smokedev1.endlesspaintings.item.ArtistPaletteItem.setData(palStack,
-							new ua.smokedev1.endlesspaintings.data.PaletteData(
-									ua.smokedev1.endlesspaintings.item.ArtistPaletteItem.TRACING_PALETTE_KEY,
-									template.palette()));
+		// Off-main-thread monochrome contour guide PNG rendering (never block server tick with ImageIO.write)
+		boolean queued = submitIo(io, () -> {
+			byte[] guidePng;
+			try {
+				java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(
+						template.width(), template.height(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+				for (int y = 0; y < template.height(); y++) {
+					for (int x = 0; x < template.width(); x++) {
+						boolean edge = template.isZoneBoundary(x, y);
+						img.setRGB(x, y, edge ? 0xFFC5B69D : 0xFFE8DFCE);
+					}
 				}
+				java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream(4096);
+				javax.imageio.ImageIO.write(img, "PNG", baos);
+				guidePng = baos.toByteArray();
+			} catch (Exception e) {
+				return;
 			}
+
+			server.execute(() -> {
+				ServerPlayer current = server.getPlayerList().getPlayer(playerUuid);
+				if (current == null || current.isDeadOrDying() || !current.isAlive() || current.isSpectator()) return;
+				if (!(current.containerMenu instanceof ua.smokedev1.endlesspaintings.menu.TracingTableMenu currentMenu)
+						|| currentMenu.containerId != containerId
+						|| !currentMenu.stillValid(current)
+						|| !currentMenu.hasBlankCanvas()
+						|| !currentMenu.isOutputEmpty()) {
+					return;
+				}
+
+				UUID draftId = UUID.randomUUID();
+				saveDraftToDiskAsync(draftId, guidePng);
+
+				var container = currentMenu.getTableContainer();
+				container.removeItem(ua.smokedev1.endlesspaintings.menu.TracingTableMenu.SLOT_CANVAS, 1);
+
+				if (writeToPalette) {
+					net.minecraft.world.item.ItemStack palStack = container.getItem(ua.smokedev1.endlesspaintings.menu.TracingTableMenu.SLOT_PALETTE);
+					if (palStack.is(ua.smokedev1.endlesspaintings.registry.ModItems.ARTIST_PALETTE) && palStack.getCount() == 1) {
+						var cur = ua.smokedev1.endlesspaintings.item.ArtistPaletteItem.getData(palStack);
+						if (cur.isEmpty()) {
+							ua.smokedev1.endlesspaintings.item.ArtistPaletteItem.setData(palStack,
+									new ua.smokedev1.endlesspaintings.data.PaletteData(
+											ua.smokedev1.endlesspaintings.item.ArtistPaletteItem.TRACING_PALETTE_KEY,
+											template.palette()));
+						}
+					}
+				}
+
+				PaintingSize size = template.paintingSize();
+				net.minecraft.world.item.ItemStack result = new net.minecraft.world.item.ItemStack(
+						ua.smokedev1.endlesspaintings.registry.ModItems.UNFINISHED_PAINTING, 1);
+				result.set(ua.smokedev1.endlesspaintings.registry.ModDataComponents.PAINTING_DATA,
+						new PaintingData("", size.width(), size.height(),
+								ua.smokedev1.endlesspaintings.data.FitMode.COVER,
+								"", playerUuid, playerName,
+								0.0F, 0.0F, 1.0F, 1.0F,
+								ua.smokedev1.endlesspaintings.data.FrameStyle.FRAMELESS,
+								java.time.Instant.now().getEpochSecond(), false,
+								template.width(), template.height(), 0));
+				result.set(ua.smokedev1.endlesspaintings.registry.ModDataComponents.DRAFT_ID, draftId);
+				result.set(ua.smokedev1.endlesspaintings.registry.ModDataComponents.TRACING_TEMPLATE, template);
+
+				container.setItem(ua.smokedev1.endlesspaintings.menu.TracingTableMenu.SLOT_OUTPUT, result);
+				currentMenu.broadcastChanges();
+				current.level().playSound(null, current.blockPosition(),
+						net.minecraft.sounds.SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT,
+						net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, 1.05F);
+			});
+		});
+		if (!queued) {
+			player.displayClientMessage(Component.translatable("error.endless_paintings.server_busy").withStyle(ChatFormatting.RED), true);
 		}
-
-		PaintingSize size = template.paintingSize();
-		net.minecraft.world.item.ItemStack result = new net.minecraft.world.item.ItemStack(
-				ua.smokedev1.endlesspaintings.registry.ModItems.UNFINISHED_PAINTING, 1);
-		result.set(ua.smokedev1.endlesspaintings.registry.ModDataComponents.PAINTING_DATA,
-				new PaintingData("", size.width(), size.height(),
-						ua.smokedev1.endlesspaintings.data.FitMode.COVER,
-						"", player.getUUID(), player.getGameProfile().getName(),
-						0.0F, 0.0F, 1.0F, 1.0F,
-						ua.smokedev1.endlesspaintings.data.FrameStyle.FRAMELESS,
-						java.time.Instant.now().getEpochSecond(), false,
-						template.width(), template.height(), 0));
-		result.set(ua.smokedev1.endlesspaintings.registry.ModDataComponents.DRAFT_ID, draftId);
-		result.set(ua.smokedev1.endlesspaintings.registry.ModDataComponents.TRACING_TEMPLATE, template);
-
-		container.setItem(ua.smokedev1.endlesspaintings.menu.TracingTableMenu.SLOT_OUTPUT, result);
-		menu.broadcastChanges();
-		player.level().playSound(null, player.blockPosition(),
-				net.minecraft.sounds.SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT,
-				net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, 1.05F);
 	}
 
 	private static void handleUpdateGalleryPlaque(ua.smokedev1.endlesspaintings.network.payload.UpdateGalleryPlaquePayload payload, ServerPlayNetworking.Context context) {
